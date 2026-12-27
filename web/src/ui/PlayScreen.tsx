@@ -17,7 +17,8 @@ import { deleteOngoing, saveOngoing } from "../storage/ongoing";
 import type { Settings } from "../storage/settings";
 import { type BoardRead, diffBoard, type SquareDiff } from "../vision/boardRead";
 import { boardColours } from "../vision/boardColours";
-import { openCamera, Vision, type VisionStats } from "../vision/vision";
+import { activeCamera, type CameraChoice, cameraName, listCameras, openCamera, stopStream } from "../vision/cameras";
+import { Vision, type VisionStats } from "../vision/vision";
 import { BoardDiagram } from "./BoardDiagram";
 import { HistoryNav, MoveList, useHistory } from "./GameHistory";
 import type { GameSetup } from "./setup";
@@ -103,6 +104,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const savedRef = useRef(false);
+  const streamRef = useRef<MediaStream | null>(null);
   // The game in progress, as saved after every move (not for Lichess, which keeps its own games)
   const resume = setup.kind === "lichess" ? undefined : setup.resume;
   const ongoingRef = useRef({
@@ -134,6 +136,9 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
   const [, setTick] = useState(0);
   const [saved, setSaved] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [cameras, setCameras] = useState<CameraChoice[]>([]);
+  const [cameraId, setCameraId] = useState<string | null>(null);
+  const [switching, setSwitching] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   const setStage = (s: Stage) => {
@@ -166,7 +171,6 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
   // --- Set up: game info, camera, model ------------------------------------------------------------------------
   useEffect(() => {
     let cancelled = false;
-    let stream: MediaStream | null = null;
     const video = videoRef.current!;
 
     debugStart(setup.kind);
@@ -235,15 +239,24 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
         }
         setStatus("Apro la fotocamera…");
         try {
-          stream = await openCamera();
+          streamRef.current = await openCamera(settingsRef.current.camera);
         } catch (e) {
           debugLog("camera-error", String(e));
           setCameraFailed(true);
           setError(`Fotocamera non disponibile: ${(e as Error).message}`);
           return;
         }
-        if (cancelled) return;
+        const stream = streamRef.current;
+        if (cancelled) {
+          stopStream(stream);
+          return;
+        }
         video.srcObject = stream;
+        setCameraId(activeCamera(stream));
+        void listCameras().then((list) => {
+          debugLog("cameras", list.map((c) => c.label));
+          if (!cancelled) setCameras(list);
+        });
         await video.play().catch((e) => debugLog("video-play-error", String(e)));
         debugLog("camera", { settings: stream.getVideoTracks()[0]?.getSettings(), video: [video.videoWidth, video.videoHeight] });
         await startVision();
@@ -260,18 +273,18 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
       if (sessionRef.current && sessionRef.current.phase !== "over") {
         wakeLockRef.current = (await navigator.wakeLock?.request("screen").catch(() => null)) ?? null;
       }
-      if (!stream) return;
-      if (stream.getVideoTracks().some((t) => t.readyState === "ended")) {
-        const reopened = await openCamera().catch((e) => {
+      if (!streamRef.current) return;
+      if (streamRef.current.getVideoTracks().some((t) => t.readyState === "ended")) {
+        const reopened = await openCamera(settingsRef.current.camera).catch((e) => {
           debugLog("camera-reopen-error", String(e));
           return null;
         });
         if (!reopened) return;
         if (cancelled) {
-          reopened.getTracks().forEach((t) => t.stop());
+          stopStream(reopened);
           return;
         }
-        stream = reopened;
+        streamRef.current = reopened;
         video.srcObject = reopened;
       }
       if (video.paused) await video.play().catch(() => undefined);
@@ -282,12 +295,65 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
       cancelled = true;
       document.removeEventListener("visibilitychange", onVisible);
       visionRef.current?.destroy();
-      stream?.getTracks().forEach((t) => t.stop());
+      stopStream(streamRef.current);
+      streamRef.current = null;
       infoRef.current?.opponent?.dispose();
       void wakeLockRef.current?.release().catch(() => undefined);
       if (video.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
     };
   }, [setup, onBoardRead]);
+
+  /** Uses another of the phone's cameras, now and from the next game on. */
+  const switchCamera = async (camera: CameraChoice) => {
+    const video = videoRef.current;
+    if (!video || switching) return;
+    setSwitching(true);
+    try {
+      stopStream(streamRef.current); // phones use one camera at a time
+      const stream = await openCamera(camera);
+      if (videoRef.current !== video) {
+        stopStream(stream); // left the screen meanwhile
+        return;
+      }
+      streamRef.current = stream;
+      video.srcObject = stream;
+      await video.play().catch(() => undefined);
+      const active = activeCamera(stream);
+      setCameraId(active);
+      debugLog("camera-switch", { wanted: camera.label, ok: active === camera.id });
+      // The board is somewhere else in the new picture: look for it again
+      cornersRef.current = null;
+      setBoardFound(false);
+      visionRef.current?.cameraChanged();
+      setSettings({ ...settingsRef.current, camera, manualCorners: null });
+    } catch (e) {
+      debugLog("camera-switch-error", String(e));
+      setError(`Non riesco ad aprire questa fotocamera: ${(e as Error).message}`);
+    } finally {
+      setSwitching(false);
+    }
+  };
+
+  const cameraPicker = cameras.length > 1 && !cameraFailed && settings.videoSource === "camera" && (
+    <label className="camera-pick">
+      Fotocamera
+      <select
+        value={cameraId ?? ""}
+        disabled={switching}
+        onChange={(e) => {
+          const camera = cameras.find((c) => c.id === e.target.value);
+          if (camera) void switchCamera(camera);
+        }}
+      >
+        {!cameras.some((c) => c.id === cameraId) && <option value={cameraId ?? ""}>Scelta dal telefono</option>}
+        {cameras.map((c) => (
+          <option key={c.id} value={c.id}>
+            {cameraName(c.label)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   const chooseFile = async (file: File) => {
     const video = videoRef.current!;
@@ -616,8 +682,9 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
         {stage === "setup" && info && (
           <div className="setup">
             <h2>{resume ? "Riprendi la partita" : "Prepara la scacchiera"}</h2>
+            {cameraPicker}
             <ol>
-              <li>Telefono fermo su un supporto, di lato e un po' in alto: devono vedersi i 4 angoli. Usa lo 0,5× se c'è.</li>
+              <li>Telefono fermo su un supporto, di lato e un po' in alto: devono vedersi i 4 angoli. Se non ci stanno, scegli l'ultra-grandangolo (0,5×) nel menu Fotocamera.</li>
               <li>Il Bianco ha una casa chiara nell'angolo in basso a destra.</li>
               <li>Luce uniforme, senza ombre forti né riflessi sui pezzi.</li>
               <li>{info.moves.length ? "Disponi i pezzi come nello schema qui sotto: comprende già l'ultima mossa giocata, evidenziata." : "Disponi i pezzi nella posizione iniziale."}</li>
@@ -727,7 +794,8 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
 
         {stage !== "loading" && !cameraFailed && (
           <details className="tools">
-            <summary>Allineamento AR</summary>
+            <summary>Fotocamera e allineamento AR</summary>
+            {stage === "playing" && cameraPicker}
             <label className="check">
               <input type="checkbox" checked={settings.showGrid} onChange={(e) => setSettings({ ...settings, showGrid: e.target.checked })} />
               Mostra la griglia

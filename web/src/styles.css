@@ -594,3 +594,14 @@ dialog.help ul {
   gap: 0.6rem;
   line-height: 1.4;
 }
+
+.camera-pick {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+}
+.camera-pick select {
+  flex: 1;
+  min-width: 0;
+}

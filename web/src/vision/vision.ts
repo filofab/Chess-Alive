@@ -33,21 +33,6 @@ export const getModel = (): Promise<Model> => {
   return modelPromise;
 };
 
-export const openCamera = async (): Promise<MediaStream> => {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error("Questo browser non dà accesso alla fotocamera (serve HTTPS).");
-  }
-  return navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: {
-      facingMode: { ideal: "environment" },
-      width: { ideal: 1920 },
-      height: { ideal: 1080 },
-      frameRate: { ideal: 30 }
-    }
-  });
-};
-
 // Same thresholds as the recogniser's own (MIN_INLIERS, MAX_SIGMA)
 const goodFit = (b: Detection["board"]): b is NonNullable<Detection["board"]> =>
   b !== null && b.inliers >= 40 && b.sigma <= 0.6;
@@ -280,6 +265,11 @@ export class Vision {
     debugLog("recorder-start", { running: recorder.running });
     this.#recorder = recorder;
     return recorder;
+  }
+
+  /** Another camera now feeds the video: where the board was in the picture no longer counts. */
+  cameraChanged(): void {
+    this.#corners.reset();
   }
 
   destroy(): void {

@@ -39,6 +39,7 @@ Le partite salvate restano su quel telefono, e quelle di Safari sono separate da
 - Il pezzo da togliere è segnato con una X rossa; nell'arrocco c'è una freccia blu per la torre.
 - La esegui a mano e l'app si accorge da sola quando è fatta.
 - Se qualcosa sulla scacchiera resta sbagliato, le case diventano rosse. Se invece sbaglia la fotocamera, *Elimina errori* esclude quelle case finché una mossa non le tocca.
+- La fotocamera da usare si sceglie mentre prepari i pezzi, o durante la partita in *Fotocamera e allineamento AR*. L'app la ricorda.
 - Con le frecce sotto la scacchiera virtuale, o toccando una mossa nell'elenco, rivedi le posizioni passate.
 - La partita si salva a ogni mossa: la riprendi da *Partite in corso* nella schermata iniziale.
 - Se il riconoscimento perde una mossa, con *Inserisci mossa a mano* tocchi le case direttamente sull'immagine.
@@ -89,6 +90,7 @@ web/src/
   vision/boardRead.ts   probabilità per casa -> scacchiera, differenze rispetto alla posizione attesa
   ar/homography.ts      corrispondenza piano della scacchiera <-> immagine
   ar/overlay.ts         disegno AR (frecce, evidenziazioni, catture, arrocco, case sbagliate)
+  vision/cameras.ts     elenco, nomi e apertura delle fotocamere del telefono
   vision/boardColours.ts  controlla che la scacchiera non sia girata di 90°
   storage/              impostazioni, archivio, partite in corso (localStorage)
   offline.ts            prepara l'uso senza internet (service worker: sw.template.js, generato da vite.config.ts)

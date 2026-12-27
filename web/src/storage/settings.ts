@@ -1,4 +1,5 @@
 import type { BoardCorners } from "../ar/homography";
+import type { CameraChoice } from "../vision/cameras";
 
 export interface Settings {
   lichessToken: string;
@@ -14,6 +15,8 @@ export interface Settings {
   increment: number;
   /** Where the board image comes from: the camera, or a video file (for testing). */
   videoSource: "camera" | "file";
+  /** Which of the phone's cameras to use; null = the rear one the phone prefers. */
+  camera: CameraChoice | null;
   /** The explanation of where the games are kept has been read (it opens by itself the first time). */
   privacySeen: boolean;
 }
@@ -31,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   minutes: 15,
   increment: 10,
   videoSource: "camera",
+  camera: null,
   privacySeen: false
 };
 
