@@ -1,4 +1,3 @@
-import { makePgn } from "@chesscam/recorder";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type BoardCorners, boardToImage, imageToSquare, invert, type Point } from "../ar/homography";
 import { drawOverlay } from "../ar/overlay";
@@ -12,7 +11,8 @@ import { speak, unlockSpeech, voiceOutput } from "../io/voice";
 import { openLichessGame } from "../opponents/lichess";
 import { StockfishOpponent } from "../opponents/stockfish";
 import type { Opponent } from "../opponents/types";
-import { saveGame } from "../storage/games";
+import { gameRecord, saveGame } from "../storage/games";
+import { lichessRecordId, listTracked, track, untrack } from "../storage/lichessGames";
 import { deleteOngoing, saveOngoing } from "../storage/ongoing";
 import type { Settings } from "../storage/settings";
 import { type BoardRead, diffBoard, type SquareDiff } from "../vision/boardRead";
@@ -36,7 +36,12 @@ interface GameInfo {
   startFen: string;
   moves: string[];
   opponent: Opponent | null;
-  lichessUrl?: string;
+  lichess?: {
+    id: string;
+    /** Played with a clock, which keeps running while the player is away. */
+    clocked: boolean;
+    daysPerTurn: number | null;
+  };
 }
 
 type Stage = "loading" | "setup" | "playing";
@@ -196,7 +201,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
         startFen: info.startFen,
         moves: info.moves,
         opponent,
-        lichessUrl: `https://lichess.org/${info.gameId}`
+        lichess: { id: info.gameId, clocked: info.clocked, daysPerTurn: info.daysPerTurn }
       };
     };
 
@@ -231,6 +236,10 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
           return;
         }
         infoRef.current = info;
+        // So that it gets to the archive even if it ends while the app is closed
+        if (info.lichess && info.userColor) {
+          track({ id: info.lichess.id, color: info.userColor, opponent: info.opponent?.name ?? "Avversario" });
+        }
         debugLog("game-info", { mode: info.mode, userColor: info.userColor, moves: info.moves, manualCorners: settingsRef.current.manualCorners });
         if (settingsRef.current.videoSource === "file") {
           setNeedFile(true);
@@ -413,6 +422,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
       const stored = saveOngoing({
         id: game.id,
         kind: setup.kind,
+        name: setup.resume?.name,
         ...(setup.kind === "computer" ? { level: setup.level, color: setup.color } : {}),
         startFen: s.startFen,
         moves: s.moves,
@@ -447,38 +457,26 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
   useEffect(() => {
     if (!snap || snap.phase !== "over" || savedRef.current || snap.moves.length === 0) return;
     savedRef.current = true;
-    const info = infoRef.current!;
-    const you = "Tu";
-    const opp = snap.opponentName || "Avversario";
-    const white = snap.userColor === null ? "Bianco" : snap.userColor === "white" ? you : opp;
-    const black = snap.userColor === null ? "Nero" : snap.userColor === "black" ? you : opp;
+    const lichess = infoRef.current?.lichess;
     const now = new Date();
-    const result = resultCode(snap);
-    const pgn = makePgn(
-      { moves: uciToMovesText(snap.startFen, snap.moves), start: snap.startFen },
-      {
-        Event: "Chess Alive",
-        Site: info.lichessUrl ?? "Scacchiera reale",
-        Date: now.toISOString().slice(0, 10).replace(/-/g, "."),
-        White: white,
-        Black: black,
-        Result: result,
-        Termination: snap.result?.reason ?? ""
-      }
+    saveGame(
+      gameRecord({
+        id: lichess ? lichessRecordId(lichess.id) : `${now.getTime()}`,
+        name: lichess ? listTracked().find((g) => g.id === lichess.id)?.name : resume?.name,
+        date: now.toISOString(),
+        startFen: snap.startFen,
+        moves: snap.moves,
+        userColor: snap.userColor,
+        opponent: snap.opponentName || "Avversario",
+        result: resultCode(snap),
+        reason: snap.result?.reason ?? "",
+        mode: snap.mode,
+        site: lichess && `https://lichess.org/${lichess.id}`
+      })
     );
-    saveGame({
-      id: `${now.getTime()}`,
-      date: now.toISOString(),
-      white,
-      black,
-      result,
-      reason: snap.result?.reason ?? "",
-      mode: snap.mode,
-      pgn,
-      moves: snap.moves.length
-    });
+    if (lichess) untrack(lichess.id);
     setSaved(true);
-  }, [snap]);
+  }, [snap, resume]);
 
   // --- Start the game ------------------------------------------------------------------------------------------
   const startGame = async (withCamera: boolean) => {
@@ -603,7 +601,10 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
 
   /** Whether leaving now leaves a game to resume later. */
   const canSave = stage === "playing" && snap !== null && snap.phase !== "over" && snap.mode !== "lichess";
+  /** A game on Lichess that is still going on. */
+  const live = stage === "playing" && snap !== null && snap.phase !== "over" ? infoRef.current?.lichess : undefined;
   const exit = () => {
+    if (live?.clocked && !confirm("L'orologio continua a correre anche se esci: se non torni in tempo perdi la partita. Uscire comunque?")) return;
     if (canSave && !saveProgress(snap) && !confirm("Non riesco a salvare la partita su questo telefono. Uscire comunque?")) return;
     onExit();
   };
@@ -620,6 +621,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
 
   // --- Render --------------------------------------------------------------------------------------------------
   const info = infoRef.current;
+  const resuming = Boolean(resume) || (info?.mode === "lichess" && info.moves.length > 1);
   const orientation: Color = info?.userColor ?? "white";
   const clockOf = (c: Color) => {
     const k = snap?.clocks;
@@ -653,7 +655,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
       <aside className="panel">
         <div className="topbar">
           <button className="small" onClick={exit}>
-            {canSave ? "← Salva ed esci" : "← Esci"}
+            {canSave || (live && !live.clocked) ? "← Salva ed esci" : "← Esci"}
           </button>
           {stage === "playing" && !cameraFailed && snap && snap.phase !== "over" && snap.mode !== "record" ? (
             <button className="small" onClick={ignoreErrors}>
@@ -681,14 +683,14 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
 
         {stage === "setup" && info && (
           <div className="setup">
-            <h2>{resume ? "Riprendi la partita" : "Prepara la scacchiera"}</h2>
+            <h2>{resuming ? "Riprendi la partita" : "Prepara la scacchiera"}</h2>
             {cameraPicker}
             <ol>
               <li>Telefono fermo su un supporto, di lato e un po' in alto: devono vedersi i 4 angoli. Se non ci stanno, scegli l'ultra-grandangolo (0,5×) nel menu Fotocamera.</li>
               <li>Il Bianco ha una casa chiara nell'angolo in basso a destra.</li>
               <li>Luce uniforme, senza ombre forti né riflessi sui pezzi.</li>
               <li>{info.moves.length ? "Disponi i pezzi come nello schema qui sotto: comprende già l'ultima mossa giocata, evidenziata." : "Disponi i pezzi nella posizione iniziale."}</li>
-              <li>Quando la griglia combacia e non ci sono case rosse, premi {resume ? "Riprendi" : "Inizia"}.</li>
+              <li>Quando la griglia combacia e non ci sono case rosse, premi {resuming ? "Riprendi" : "Inizia"}.</li>
             </ol>
             {info.userColor && <p>Giochi con il {info.userColor === "white" ? "Bianco" : "Nero"}{info.opponent ? ` contro ${info.opponent.name}` : ""}.</p>}
             {boardFound && turned && (
@@ -723,7 +725,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
             )}
             {boardFound && !turned && setupDiffs.length === 0 && <p className="ok">Posizione riconosciuta ✓</p>}
             <button className="primary" onClick={() => void startGame(true)}>
-              {resume ? "Riprendi la partita" : "Inizia la partita"}
+              {resuming ? "Riprendi la partita" : "Inizia la partita"}
             </button>
             <BoardDiagram
               fen={positionAfter(info.startFen, info.moves).fen()}
@@ -760,6 +762,12 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
 
         {canSave && saveFailed && <p className="warn">Non riesco a salvare la partita su questo telefono.</p>}
         {canSave && !saveFailed && snap.moves.length > 0 && <p className="hint">Partita salvata ✓ La riprendi da «Partite in corso».</p>}
+        {live && !live.clocked && (
+          <p className="hint">
+            Partita salvata su Lichess ✓ Puoi uscire e riprenderla da «Partite in corso»
+            {live.daysPerTurn ? `: hai ${live.daysPerTurn === 1 ? "1 giorno" : `${live.daysPerTurn} giorni`} per ogni mossa` : ""}.
+          </p>
+        )}
 
         {stage === "playing" && snap && !snap.correcting && (
           <div className="actions">

@@ -10,7 +10,9 @@ export interface Settings {
   color: "white" | "black" | "random";
   /** Board corners tapped by hand; null = follow the recogniser. */
   manualCorners: BoardCorners | null;
-  /** Lichess time control */
+  /** Lichess games: days for each move (they can be left and resumed), or a clock. */
+  pace: "days" | "clock";
+  days: number;
   minutes: number;
   increment: number;
   /** Where the board image comes from: the camera, or a video file (for testing). */
@@ -31,6 +33,8 @@ export const DEFAULT_SETTINGS: Settings = {
   level: 2,
   color: "white",
   manualCorners: null,
+  pace: "days",
+  days: 3,
   minutes: 15,
   increment: 10,
   videoSource: "camera",

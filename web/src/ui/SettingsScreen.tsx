@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LichessClient, PLAY_SCOPE, TOKEN_URL } from "../opponents/lichess";
+import { FRIENDS_SCOPE, LichessClient, PLAY_SCOPE, TOKEN_URL } from "../opponents/lichess";
 import type { Settings } from "../storage/settings";
 import { LichessHeading } from "./LichessHeading";
 
@@ -35,7 +35,11 @@ export function SettingsScreen({
         return;
       }
       set({ lichessToken: t });
-      setCheck(`Collegato come ${me.username} ✓`);
+      setCheck(
+        `Collegato come ${me.username} ✓${
+          scopes && !scopes.includes(FRIENDS_SCOPE) ? " Per l'elenco dei tuoi amici serve anche la spunta «Leggi i giocatori seguiti»." : ""
+        }`
+      );
     } catch (e) {
       setCheck(`Token non valido: ${(e as Error).message}`);
     }
@@ -56,8 +60,9 @@ export function SettingsScreen({
           <a href={TOKEN_URL} target="_blank" rel="noreferrer">
             Crea il token su lichess.org
           </a>{" "}
-          con la sola spunta «Disputa partite a tavolino tramite API» (<code>board:play</code>), poi incollalo qui. Resta salvato
-          solo su questo dispositivo.
+          con le spunte «Disputa partite a tavolino tramite API» (<code>board:play</code>, indispensabile) e «Leggi i giocatori
+          seguiti» (<code>follow:read</code>, per l'elenco degli amici), poi incollalo qui. Resta salvato solo su questo
+          dispositivo.
         </p>
         <input type="password" placeholder="lip_…" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
         <button onClick={() => void saveToken()}>Salva e verifica</button>

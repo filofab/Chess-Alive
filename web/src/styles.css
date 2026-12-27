@@ -503,8 +503,66 @@ a {
   flex-direction: column;
   gap: 0.25rem;
 }
-.ongoing .row {
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.buttons > * {
+  flex: 1 1 auto;
+}
+.ongoing .buttons {
   margin-top: 0.3rem;
+}
+.ongoing .buttons button {
+  padding: 0.5rem 0.7rem;
+}
+.game-name {
+  overflow-wrap: anywhere;
+}
+.rename {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.friends {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.friends h3 {
+  margin: 0.4rem 0 0;
+}
+.friends ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+.friends li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.friends li:last-child {
+  border-bottom: 0;
+}
+.friends li > span {
+  overflow-wrap: anywhere;
+}
+.friends .online::before {
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .history-nav {

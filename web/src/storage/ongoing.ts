@@ -5,6 +5,8 @@ import { type Color, positionAfter } from "../chess/rules";
 export interface OngoingGame {
   id: string;
   kind: "computer" | "record";
+  /** Given by the player. */
+  name?: string;
   /** Stockfish level and the player's side; only against the computer. */
   level?: number;
   color?: Color;
@@ -16,7 +18,7 @@ export interface OngoingGame {
 }
 
 const KEY = "chess-alive:ongoing";
-const MAX_GAMES = 50;
+const MAX_GAMES = 200;
 
 const isGame = (g: unknown): g is OngoingGame => {
   const x = g as OngoingGame;
@@ -53,6 +55,12 @@ export const saveOngoing = (g: OngoingGame): boolean => {
   } catch {
     return false;
   }
+};
+
+/** Gives a game a name; an empty one removes it. */
+export const renameOngoing = (id: string, name: string): void => {
+  const game = listOngoing().find((g) => g.id === id);
+  if (game) saveOngoing({ ...game, name: name.trim() || undefined });
 };
 
 export const deleteOngoing = (id: string): void => {

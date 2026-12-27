@@ -16,12 +16,13 @@ export function App() {
     saveSettings(s);
   };
   const home = () => setScreen({ name: "home" });
+  const play = (setup: GameSetup) => setScreen({ name: "play", setup });
 
   switch (screen.name) {
     case "play":
       return <PlayScreen setup={screen.setup} settings={settings} setSettings={setSettings} onExit={home} />;
     case "archive":
-      return <Archive settings={settings} onBack={home} />;
+      return <Archive settings={settings} onStart={play} onBack={home} />;
     case "settings":
       return <SettingsScreen settings={settings} setSettings={setSettings} onBack={home} />;
     default:
@@ -29,7 +30,7 @@ export function App() {
         <Home
           settings={settings}
           setSettings={setSettings}
-          onStart={(setup) => setScreen({ name: "play", setup })}
+          onStart={play}
           onArchive={() => setScreen({ name: "archive" })}
           onSettings={() => setScreen({ name: "settings" })}
         />

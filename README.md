@@ -41,11 +41,13 @@ Le partite salvate restano su quel telefono, e quelle di Safari sono separate da
 - Se qualcosa sulla scacchiera resta sbagliato, le case diventano rosse. Se invece sbaglia la fotocamera, *Elimina errori* esclude quelle case finché una mossa non le tocca.
 - La fotocamera da usare si sceglie mentre prepari i pezzi, o durante la partita in *Fotocamera e allineamento AR*. L'app la ricorda.
 - Con le frecce sotto la scacchiera virtuale, o toccando una mossa nell'elenco, rivedi le posizioni passate.
-- La partita si salva a ogni mossa: la riprendi da *Partite in corso* nella schermata iniziale.
+- La partita si salva a ogni mossa: la riprendi da *Partite in corso* nella schermata iniziale, dove puoi anche rinominarla o archiviarla (dall'archivio si riprende).
 - Se il riconoscimento perde una mossa, con *Inserisci mossa a mano* tocchi le case direttamente sull'immagine.
 
 ### Lichess
-- Crea un token personale con la sola spunta «Disputa partite a tavolino tramite API» (`board:play`): il link in *Impostazioni* la attiva già. Il pulsante *?* accanto a Lichess spiega i passaggi.
+- Crea un token personale con le spunte «Disputa partite a tavolino tramite API» (`board:play`, indispensabile) e «Leggi i giocatori seguiti» (`follow:read`, solo per l'elenco degli amici): il link in *Impostazioni* le attiva già. Il pulsante *?* accanto a Lichess spiega i passaggi.
+- *Senza fretta* (da 1 a 14 giorni per mossa) si può uscire e riprendere quando si vuole; *Con orologio* il tempo corre anche fuori dall'app.
+- Le partite finite mentre l'app è chiusa vanno in archivio alla prima apertura.
 - Cercare un avversario a caso richiede cadenze rapid o più lente (es. 15+10); le sfide dirette e il computer di Lichess accettano anche il blitz.
 - Contro persone l'app non mostra mai aiuti del motore.
 
