@@ -16,7 +16,13 @@ self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(APP).then((cache) => cache.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))));
 });
 
-// A new version takes over once the app has been closed, never in the middle of a game
+// A new version takes over when the app is opened again or when the player asks for it, never in the middle of a game
+self.addEventListener("message", (event) => {
+  if (event.data === "activate") {
+    void self.skipWaiting();
+  }
+});
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {

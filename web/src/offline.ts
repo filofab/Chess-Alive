@@ -48,6 +48,50 @@ export const prepareOffline = async (): Promise<OfflineState> => {
   }
 };
 
+/**
+ * New versions. One already downloaded when the app opens is applied at once (nothing is being played yet); one that
+ * arrives later is offered through `onReady`. Returns a function that stops watching.
+ */
+export const watchUpdates = (onReady: (apply: () => void) => void): (() => void) => {
+  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) {
+    return () => undefined;
+  }
+  let stopped = false;
+  const offer = (registration: ServiceWorkerRegistration, now: boolean) => {
+    // Without a controller this is the first installation, not an update
+    if (stopped || !registration.waiting || !navigator.serviceWorker.controller) {
+      return;
+    }
+    const apply = () => {
+      navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
+      registration.waiting?.postMessage("activate");
+    };
+    if (now) {
+      apply();
+    } else {
+      onReady(apply);
+    }
+  };
+  void navigator.serviceWorker.getRegistration().then((registration) => {
+    if (!registration) {
+      return;
+    }
+    offer(registration, performance.now() < 5000);
+    registration.addEventListener("updatefound", () => {
+      const worker = registration.installing;
+      worker?.addEventListener("statechange", () => {
+        if (worker.state === "installed") {
+          offer(registration, false);
+        }
+      });
+    });
+    void registration.update().catch(() => undefined);
+  });
+  return () => {
+    stopped = true;
+  };
+};
+
 /** Opened from the Home Screen icon rather than in a browser tab. */
 export const isInstalled = (): boolean =>
   window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;

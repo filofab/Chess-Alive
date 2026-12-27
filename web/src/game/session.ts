@@ -37,6 +37,8 @@ export interface SessionConfig {
   verifyWindowMs?: number;
   /** Reads right after the move are skipped: the hand may still be over the board. */
   verifyGraceMs?: number;
+  /** Squares the player already said are right while setting up, though the camera sees them wrong. */
+  ignoredSquares?: string[];
 }
 
 /** A move reported by the recogniser, being checked against the board reads that follow it. */
@@ -110,11 +112,13 @@ export class GameSession {
       verifyReads: 6,
       verifyWindowMs: 15_000,
       verifyGraceMs: 800,
+      ignoredSquares: [],
       ...config
     };
     this.#deps = deps;
     this.#now = deps.now ?? (() => performance.now());
     this.#moves = [...this.#config.initialMoves];
+    this.#ignored = new Set(this.#config.ignoredSquares);
     positionAfter(this.#config.startFen, this.#moves); // throws early on a bad game
     if (this.#moves.length > 0) {
       const before = positionAfter(this.#config.startFen, this.#moves.slice(0, -1));
@@ -298,16 +302,19 @@ export class GameSession {
     }
   }
 
-  /** The player says the squares pointed out are right on the real board: the camera is wrong, so leave them be. */
-  ignoreMismatch(): void {
-    if (this.#mismatch.length === 0) {
-      return;
+  /**
+   * The player says the real board is right: every square the camera sees wrong now (even if not pointed out yet) is
+   * left alone, and a doubt about their move is dropped. Returns those squares.
+   */
+  ignoreErrors(): string[] {
+    const squares = [...new Set([...this.#mismatch.map((d) => d.square), ...this.#wrongSince.keys()])];
+    for (const sq of squares) {
+      this.#ignored.add(sq);
     }
-    for (const d of this.#mismatch) {
-      this.#ignored.add(d.square);
-    }
+    this.#doubt = null;
     this.#resetMismatch();
     this.#emit();
+    return squares;
   }
 
   /** The player says the opponent's move is on the board (or the camera saw it). */

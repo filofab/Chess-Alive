@@ -51,7 +51,8 @@ const CORNER_HINT: Record<(typeof CORNER_ORDER)[number], string> = {
 const pieceName = (letter: string | null): string => {
   if (!letter) return "vuota";
   const role = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" }[letter.toLowerCase()] as keyof typeof ROLE_IT;
-  return `${ROLE_IT[role]} ${letter === letter.toUpperCase() ? "bianco" : "nero"}`;
+  const ending = role === "queen" || role === "rook" ? "a" : "o"; // donna nera, torre bianca
+  return `${ROLE_IT[role]} ${letter === letter.toUpperCase() ? "bianc" : "ner"}${ending}`;
 };
 
 const formatClock = (ms: number) => {
@@ -111,6 +112,8 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
   });
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const setupDiffsRef = useRef<SquareDiff[]>([]);
+  /** Squares the player said are right while setting up. */
+  const acceptedRef = useRef(new Set<string>());
   const startVisionRef = useRef<() => Promise<void>>(async () => undefined);
 
   const [stage, setStageState] = useState<Stage>("loading");
@@ -123,7 +126,6 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
   const [boardFound, setBoardFound] = useState(false);
   const [turned, setTurned] = useState(false);
   const [aspect, setAspect] = useState(16 / 9);
-  const [fps, setFps] = useState<number | null>(null);
   const [tapMode, setTapMode] = useState<null | "move" | "calibrate">(null);
   const [selected, setSelected] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
@@ -132,6 +134,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
   const [, setTick] = useState(0);
   const [saved, setSaved] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
 
   const setStage = (s: Stage) => {
     debugLog("stage", s);
@@ -148,7 +151,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
     const info = infoRef.current;
     if (!info) return;
     const expected = boardLetters(positionAfter(info.startFen, info.moves));
-    const diffs = diffBoard(expected, read);
+    const diffs = diffBoard(expected, read).filter((d) => !acceptedRef.current.has(d.square));
     setupDiffsRef.current = diffs;
     setSetupDiffs(diffs);
     // A board turned by 90 degrees makes the recogniser read the pieces one square off
@@ -201,7 +204,6 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
         },
         onBoardRead,
         onGame: (g) => sessionRef.current?.onRecorderGame(g.moves),
-        onFps: setFps,
         onError: (e) => {
           console.warn(e);
           if ("code" in e && e.code === "worker-stopped") {
@@ -338,28 +340,42 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
     return () => clearInterval(id);
   }, [snap?.clocks, snap?.phase]);
 
+  const saveProgress = useCallback(
+    (s: GameSnapshot) => {
+      if (setup.kind === "lichess") return;
+      const game = ongoingRef.current;
+      const stored = saveOngoing({
+        id: game.id,
+        kind: setup.kind,
+        ...(setup.kind === "computer" ? { level: setup.level, color: setup.color } : {}),
+        startFen: s.startFen,
+        moves: s.moves,
+        startedAt: game.startedAt,
+        updatedAt: new Date().toISOString()
+      });
+      if (stored) game.savedMoves = s.moves.join(" ");
+      setSaveFailed(!stored);
+      return stored;
+    },
+    [setup]
+  );
+
   // Save the game in progress after every move, so it can be resumed even if the phone closes the page
   useEffect(() => {
-    if (!snap || setup.kind === "lichess") return;
+    if (!snap) return;
     const game = ongoingRef.current;
     if (snap.phase === "over") {
       deleteOngoing(game.id);
-      return;
+    } else if (snap.moves.join(" ") !== game.savedMoves) {
+      saveProgress(snap);
     }
-    const moves = snap.moves.join(" ");
-    if (moves === game.savedMoves) return;
-    const stored = saveOngoing({
-      id: game.id,
-      kind: setup.kind,
-      ...(setup.kind === "computer" ? { level: setup.level, color: setup.color } : {}),
-      startFen: snap.startFen,
-      moves: snap.moves,
-      startedAt: game.startedAt,
-      updatedAt: new Date().toISOString()
-    });
-    if (stored) game.savedMoves = moves;
-    setSaveFailed(!stored);
-  }, [snap, setup]);
+  }, [snap, saveProgress]);
+
+  useEffect(() => {
+    if (!note) return;
+    const id = setTimeout(() => setNote(null), 5000);
+    return () => clearTimeout(id);
+  }, [note]);
 
   // Save the game when it ends
   useEffect(() => {
@@ -424,7 +440,13 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
       };
     }
     const session = new GameSession(
-      { mode: info.mode, userColor: info.userColor, startFen: info.startFen, initialMoves: info.moves },
+      {
+        mode: info.mode,
+        userColor: info.userColor,
+        startFen: info.startFen,
+        initialMoves: info.moves,
+        ignoredSquares: [...acceptedRef.current]
+      },
       {
         opponent: info.opponent,
         recorder,
@@ -513,9 +535,21 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
     setTapMode(null);
   };
 
+  /** Whether leaving now leaves a game to resume later. */
+  const canSave = stage === "playing" && snap !== null && snap.phase !== "over" && snap.mode !== "lichess";
   const exit = () => {
-    if (saveFailed && snap?.phase !== "over" && !confirm("Non riesco a salvare la partita su questo telefono. Uscire comunque?")) return;
+    if (canSave && !saveProgress(snap) && !confirm("Non riesco a salvare la partita su questo telefono. Uscire comunque?")) return;
     onExit();
+  };
+
+  const ignoreErrors = () => {
+    const squares = sessionRef.current?.ignoreErrors() ?? [];
+    debugLog("ignore-errors", squares);
+    setNote(
+      squares.length > 0
+        ? `Errori eliminati (${squares.join(", ")}): non controllo più quelle case finché una mossa non le tocca.`
+        : "Nessun errore in questo momento."
+    );
   };
 
   // --- Render --------------------------------------------------------------------------------------------------
@@ -529,9 +563,12 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
   };
 
   return (
-    <div className={`play${cameraFailed && stage === "playing" ? " no-camera" : ""}`}>
+    <div
+      className={`play${cameraFailed && stage === "playing" ? " no-camera" : ""}`}
+      style={{ ["--ar" as string]: aspect } as React.CSSProperties}
+    >
       <div className="stage">
-        <div className={`video-wrap${tapMode ? " tapping" : ""}`} style={{ aspectRatio: aspect, ["--ar" as string]: aspect } as React.CSSProperties} onClick={onVideoTap}>
+        <div className={`video-wrap${tapMode ? " tapping" : ""}`} style={{ aspectRatio: aspect }} onClick={onVideoTap}>
           <video ref={videoRef} playsInline muted autoPlay />
           <canvas ref={canvasRef} />
           {tapMode === "calibrate" && (
@@ -548,17 +585,26 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
       </div>
 
       <aside className="panel">
-        <div className="row spread">
+        <div className="topbar">
           <button className="small" onClick={exit}>
-            {stage === "playing" && snap && snap.phase !== "over" && snap.mode !== "lichess" && snap.moves.length > 0 && !saveFailed
-              ? "← Salva ed esci"
-              : "← Esci"}
+            {canSave ? "← Salva ed esci" : "← Esci"}
           </button>
-          <span className="badge">
-            {cameraFailed ? "Senza fotocamera" : boardFound || settings.manualCorners ? "Scacchiera ✓" : "Cerco la scacchiera…"}
-            {fps !== null ? ` · ${fps.toFixed(0)} fps` : ""}
-          </span>
+          {stage === "playing" && !cameraFailed && snap && snap.phase !== "over" && snap.mode !== "record" ? (
+            <button className="small" onClick={ignoreErrors}>
+              Elimina errori
+            </button>
+          ) : (
+            <span className="badge">
+              {cameraFailed ? "Senza fotocamera" : boardFound || settings.manualCorners ? "Scacchiera ✓" : "Cerco la scacchiera…"}
+            </span>
+          )}
         </div>
+
+        {stage === "playing" && note && (
+          <p className="message" role="status">
+            {note}
+          </p>
+        )}
 
         {error && stage !== "playing" && <p className="error">{error}</p>}
 
@@ -597,6 +643,17 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
                 {setupDiffs.length > 6 ? "…" : ""}
               </p>
             )}
+            {boardFound && !turned && setupDiffs.length > 0 && setupDiffs.length <= 6 && (
+              <button
+                onClick={() => {
+                  for (const d of setupDiffs) acceptedRef.current.add(d.square);
+                  setupDiffsRef.current = [];
+                  setSetupDiffs([]);
+                }}
+              >
+                La scacchiera è giusta, elimina gli errori
+              </button>
+            )}
             {boardFound && !turned && setupDiffs.length === 0 && <p className="ok">Posizione riconosciuta ✓</p>}
             <button className="primary" onClick={() => void startGame(true)}>
               {resume ? "Riprendi la partita" : "Inizia la partita"}
@@ -624,10 +681,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
             onCorrect={startCorrection}
             onDismissDoubt={() => sessionRef.current?.dismissDoubt()}
             onManualEntry={cameraFailed ? undefined : () => setTapMode("move")}
-            onIgnoreMismatch={() => {
-              debugLog("ignore-mismatch", snapRef.current?.mismatch);
-              sessionRef.current?.ignoreMismatch();
-            }}
+            onIgnoreMismatch={ignoreErrors}
           />
         )}
 
@@ -636,6 +690,9 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
             <button onClick={cancelCorrection}>Annulla correzione</button>
           </div>
         )}
+
+        {canSave && saveFailed && <p className="warn">Non riesco a salvare la partita su questo telefono.</p>}
+        {canSave && !saveFailed && snap.moves.length > 0 && <p className="hint">Partita salvata ✓ La riprendi da «Partite in corso».</p>}
 
         {stage === "playing" && snap && !snap.correcting && (
           <div className="actions">
@@ -709,8 +766,8 @@ function MismatchBox({
           </li>
         ))}
       </ul>
-      <span>Se sulla scacchiera c'è un errore, sistema il pezzo. Se invece è giusta, sbaglia la fotocamera: ignora l'avviso.</span>
-      <button onClick={onIgnore}>La scacchiera è giusta, ignora</button>
+      <span>Se sulla scacchiera c'è un errore, sistema il pezzo. Se invece è giusta, sbaglia la fotocamera: elimina l'errore.</span>
+      <button onClick={onIgnore}>La scacchiera è giusta, elimina l'errore</button>
       {children}
       <span className="hint">La partita non è bloccata: puoi continuare a muovere.</span>
     </div>

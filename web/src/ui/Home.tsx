@@ -3,7 +3,7 @@ import { type Color, positionAfter } from "../chess/rules";
 import { LEVELS } from "../opponents/stockfish";
 import { LichessClient, type LichessGameStart } from "../opponents/lichess";
 import { deleteOngoing, listOngoing, type OngoingGame } from "../storage/ongoing";
-import { isInstalled, type OfflineState, prepareOffline } from "../offline";
+import { isInstalled, type OfflineState, prepareOffline, watchUpdates } from "../offline";
 import type { Settings } from "../storage/settings";
 import { BoardDiagram } from "./BoardDiagram";
 import type { GameSetup } from "./setup";
@@ -51,7 +51,6 @@ function OfflineSection() {
 /** Saved games in progress, most recent first. */
 function OngoingSection({ onStart }: Pick<Props, "onStart">) {
   const [games, setGames] = useState<OngoingGame[]>(listOngoing);
-  if (games.length === 0) return null;
   const resume = (g: OngoingGame) =>
     onStart(
       g.kind === "computer" ? { kind: "computer", level: g.level!, color: g.color!, resume: g } : { kind: "record", resume: g }
@@ -59,6 +58,9 @@ function OngoingSection({ onStart }: Pick<Props, "onStart">) {
   return (
     <section className="card">
       <h2>Partite in corso</h2>
+      {games.length === 0 && (
+        <p className="hint">Nessuna partita da riprendere. Ogni partita si salva da sola a ogni mossa: tocca «Salva ed esci» e la ritrovi qui.</p>
+      )}
       {games.map((g) => {
         const pos = positionAfter(g.startFen, g.moves);
         const turn = g.kind === "computer" && pos.turn === g.color ? "tocca a te" : `muove il ${pos.turn === "white" ? "Bianco" : "Nero"}`;
@@ -100,12 +102,23 @@ function OngoingSection({ onStart }: Pick<Props, "onStart">) {
 
 export function Home({ settings, setSettings, onStart, onArchive, onSettings }: Props) {
   const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
+  const [update, setUpdate] = useState<(() => void) | null>(null);
+  useEffect(() => watchUpdates((apply) => setUpdate(() => apply)), []);
   return (
     <div className="page">
       <header className="title">
         <h1>Chess Alive</h1>
         <p>Scacchiera vera, fotocamera e realtà aumentata</p>
       </header>
+
+      {update && (
+        <section className="card">
+          <h2>È pronta una versione nuova</h2>
+          <button className="primary" onClick={update}>
+            Aggiorna adesso
+          </button>
+        </section>
+      )}
 
       <OngoingSection onStart={onStart} />
 
@@ -141,6 +154,7 @@ export function Home({ settings, setSettings, onStart, onArchive, onSettings }: 
         <button onClick={onArchive}>Archivio partite</button>
         <button onClick={onSettings}>Impostazioni</button>
       </nav>
+      <p className="hint version">Versione {__BUILD__}</p>
     </div>
   );
 }

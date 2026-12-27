@@ -411,7 +411,7 @@ describe("GameSession: squares the camera gets wrong", () => {
     const { session, opponent, tick } = play(castled);
     const wrong = { a2: null };
     expect(show(session, tick, withSquares(castled, wrong))).toEqual(["a2"]);
-    session.ignoreMismatch();
+    expect(session.ignoreErrors()).toEqual(["a2"]);
     expect(session.snapshot().mismatch).toEqual([]);
     expect(show(session, tick, withSquares(castled, wrong))).toEqual([]);
 
@@ -428,5 +428,21 @@ describe("GameSession: squares the camera gets wrong", () => {
     session.confirmExecuted();
     expect(show(session, tick, withSquares([...later, "a2a3", "a7a6"], { a3: null }))).toEqual(["a3"]);
     expect(show(session, tick, withSquares([...later, "a2a3", "a7a6"], { a2: "P", a3: null }))).toEqual(["a2", "a3"]);
+  });
+
+  it("clears errors before they are pointed out, and does nothing harmful when there are none", () => {
+    const { session, tick } = play(castled);
+    expect(session.ignoreErrors()).toEqual([]);
+    tick(300);
+    session.onBoardRead(withSquares(castled, { a2: null })); // seen wrong once: no warning yet
+    expect(session.snapshot().mismatch).toEqual([]);
+    expect(session.ignoreErrors()).toEqual(["a2"]);
+    expect(show(session, tick, withSquares(castled, { a2: null }))).toEqual([]);
+  });
+
+  it("keeps ignoring the squares accepted while setting up", () => {
+    const t = setup("white", { initialMoves: castled, ignoredSquares: ["a2"] });
+    t.session.start();
+    expect(show(t.session, t.tick, withSquares(castled, { a2: null, b2: null }))).toEqual(["b2"]);
   });
 });

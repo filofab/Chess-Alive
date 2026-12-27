@@ -75,6 +75,16 @@ const debugSink = (): Plugin => ({
   }
 });
 
+/** Shown on the home screen: when this version was built (Italian time) and from which commit. */
+const buildName = (command: string): string => {
+  if (command !== "build") {
+    return "di sviluppo (PC)";
+  }
+  const date = new Date().toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" });
+  const commit = process.env.GITHUB_SHA?.slice(0, 7);
+  return commit ? `${date} · ${commit}` : date;
+};
+
 const version = (name: string): string =>
   JSON.parse(readFileSync(new URL(`./node_modules/${name}/package.json`, import.meta.url), "utf8")).version;
 
@@ -139,6 +149,7 @@ const offlineApp = (): Plugin => {
 // `--mode http` serves plain HTTP (fine on localhost); otherwise HTTPS with a self-signed certificate, which phones on
 // the LAN need for camera access.
 export default defineConfig(({ mode, command }) => ({
+  define: { __BUILD__: JSON.stringify(buildName(command)) },
   // Relative addresses, so the built app works in any folder of any site
   base: command === "build" ? "./" : "/",
   plugins: [react(), ...(mode === "http" ? [] : [basicSsl()]), debugSink(), offlineRuntime(), offlineApp()],

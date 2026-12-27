@@ -206,14 +206,17 @@ a {
 /* --- Play screen ------------------------------------------------------------------------------------------- */
 .play {
   height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  background: #000;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 .stage {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
+  /* Portrait: no taller than the picture, so the rest of the screen is for the game */
+  flex: 0 0 auto;
+  height: min(100vw / var(--ar, 1.777), 45dvh);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -259,13 +262,26 @@ a {
 }
 
 .panel {
-  flex: 0 0 auto;
-  max-height: 55dvh;
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
   padding: 0.8rem 0.8rem max(0.8rem, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
+  background: var(--bg);
+}
+/* Always in sight while the panel scrolls */
+.topbar {
+  position: sticky;
+  top: -0.8rem;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin: -0.8rem -0.8rem 0;
+  padding: 0.8rem 0.8rem 0.5rem;
   background: var(--bg);
 }
 .badge {
@@ -437,9 +453,14 @@ a {
   .play {
     flex-direction: row;
   }
+  .stage {
+    flex: 1 1 0;
+    min-width: 0;
+    height: auto;
+  }
   .panel {
+    flex: 0 0 auto;
     width: min(38vw, 420px);
-    max-height: none;
     height: 100dvh;
     padding-top: max(0.8rem, env(safe-area-inset-top));
     padding-right: max(0.8rem, env(safe-area-inset-right));
@@ -522,4 +543,9 @@ a {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+}
+
+.version {
+  text-align: center;
+  font-size: 0.8rem;
 }

@@ -38,7 +38,7 @@ Le partite salvate restano su quel telefono, e quelle di Safari sono separate da
 - La mossa dell'avversario appare come una freccia verde sulla scacchiera.
 - Il pezzo da togliere è segnato con una X rossa; nell'arrocco c'è una freccia blu per la torre.
 - La esegui a mano e l'app si accorge da sola quando è fatta.
-- Se qualcosa sulla scacchiera resta sbagliato, le case diventano rosse. Se invece sbaglia la fotocamera, *La scacchiera è giusta, ignora* esclude quelle case finché una mossa non le tocca.
+- Se qualcosa sulla scacchiera resta sbagliato, le case diventano rosse. Se invece sbaglia la fotocamera, *Elimina errori* esclude quelle case finché una mossa non le tocca.
 - Con le frecce sotto la scacchiera virtuale, o toccando una mossa nell'elenco, rivedi le posizioni passate.
 - La partita si salva a ogni mossa: la riprendi da *Partite in corso* nella schermata iniziale.
 - Se il riconoscimento perde una mossa, con *Inserisci mossa a mano* tocchi le case direttamente sull'immagine.
