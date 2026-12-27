@@ -446,3 +446,57 @@ describe("GameSession: squares the camera gets wrong", () => {
     expect(show(t.session, t.tick, withSquares(castled, { a2: null, b2: null }))).toEqual(["b2"]);
   });
 });
+
+describe("GameSession: moves made while the glasses' camera looked away", () => {
+  const steady = (s: ReturnType<typeof setup>, read: BoardRead, times = 8) => {
+    for (let i = 0; i < times; i++) {
+      s.session.onBoardRead(read);
+      s.tick(250);
+    }
+  };
+
+  it("takes the move that the board steadily shows", () => {
+    const s = setup("white", { inferMoves: true });
+    s.session.start();
+    steady(s, readAfter(["g1f3"]), 5);
+    expect(s.opponent.received).toEqual([]); // not at the first glance
+    steady(s, readAfter(["g1f3"]));
+    expect(s.opponent.received).toEqual(["g1f3"]);
+    expect(s.recorderCalls.at(-1)).toEqual({ moves: uciToMovesText(START_FEN, ["g1f3"]), fromOpponent: false });
+  });
+
+  it("finds it also when the opponent's move was done meanwhile, and with castling and captures", () => {
+    const moves = ["e2e4", "d7d5"];
+    const s = setup("white", { inferMoves: true, initialMoves: ["e2e4"] });
+    s.session.start();
+    s.opponent.events.move("d7d5");
+    steady(s, readAfter([...moves, "e4d5"]));
+    expect(s.opponent.received).toEqual(["e4d5"]);
+
+    const before = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"];
+    const c = setup("white", { inferMoves: true, initialMoves: before });
+    c.session.start();
+    steady(c, readAfter([...before, "e1g1"]));
+    expect(c.opponent.received).toEqual(["e1g1"]);
+  });
+
+  it("bears a blurred read, but not a hand over the squares, another wrong square, or a piece still in the air", () => {
+    const s = setup("white", { inferMoves: true });
+    s.session.start();
+    const done = readAfter(["e2e4"]);
+    const covered = done.map((p, i) => (i === 28 ? undefined : p)); // e4
+    const alsoWrong = done.map((p, i) => (i === 40 ? "p" : p)); // a6
+    const lifted = readAfter([]).map((p, i) => (i === 12 ? null : p)); // e2 empty, nothing on e4
+    for (const read of [covered, alsoWrong, lifted]) steady(s, read);
+    expect(s.opponent.received).toEqual([]);
+    for (let i = 0; i < 4; i++) steady(s, i % 2 ? alsoWrong : done, i % 2 ? 1 : 3);
+    expect(s.opponent.received).toEqual(["e2e4"]);
+  });
+
+  it("does nothing with a camera that stands still", () => {
+    const s = setup();
+    s.session.start();
+    steady(s, readAfter(["g1f3"]), 20);
+    expect(s.opponent.received).toEqual([]);
+  });
+});

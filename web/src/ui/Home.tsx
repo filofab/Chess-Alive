@@ -7,6 +7,7 @@ import type { Settings } from "../storage/settings";
 import { ChallengesSection } from "./ChallengesSection";
 import { ColorPicker } from "./ColorPicker";
 import { GlassesSection, useGlasses } from "./GlassesSection";
+import { canTurnOnEye } from "../io/xrealEye";
 import { InstallSection } from "./InstallSection";
 import { LichessSection } from "./LichessSection";
 import { OngoingSection } from "./OngoingSection";
@@ -51,6 +52,8 @@ function OfflineSection() {
 export function Home({ settings, setSettings, onStart, onArchive, onSettings }: Props) {
   const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
   const onHub = useGlasses().hub; // served by the PC: nothing to prepare for use without it
+  const onPc = BETA && !onHub && canTurnOnEye(); // where the glasses can be used without a phone: they come first
+  const glassesSection = <GlassesSection settings={settings} set={set} />;
   const lichess = useLichess(settings.lichessToken, onStart);
   const [help, setHelp] = useState(!settings.privacySeen);
   const closeHelp = () => {
@@ -84,7 +87,8 @@ export function Home({ settings, setSettings, onStart, onArchive, onSettings }: 
         </section>
       )}
 
-      {!onHub && <InstallSection />}
+      {!onHub && !onPc && <InstallSection />}
+      {onPc && glassesSection}
       <ChallengesSection lichess={lichess} />
       <OngoingSection lichess={lichess} onStart={onStart} />
 
@@ -114,7 +118,7 @@ export function Home({ settings, setSettings, onStart, onArchive, onSettings }: 
         <button onClick={() => onStart({ kind: "record" })}>Registra una partita</button>
       </section>
 
-      <GlassesSection />
+      {!onPc && glassesSection}
       {!onHub && <OfflineSection />}
 
       <nav className="row">

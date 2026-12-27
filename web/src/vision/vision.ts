@@ -95,13 +95,14 @@ export class CornerTracker {
     this.#corners = null;
   }
 
-  update(fit: [Point, Point, Point, Point]): BoardCorners {
+  /** `weight`: how much of the new place to take at once (the rest is smoothing). */
+  update(fit: [Point, Point, Point, Point], weight = 0.35): BoardCorners {
     let next = cornersFromFit(fit);
     if (this.#corners) {
       next = this.#keepLabels(this.#corners, next);
       const d = cornerDistance(this.#corners, next);
       const size = cornerDistance(this.#corners, { a1: this.#corners.h8, h1: this.#corners.a8, h8: this.#corners.a1, a8: this.#corners.h1 });
-      next = d > size * 0.06 ? next : blendCorners(this.#corners, next, 0.35);
+      next = d > size * 0.06 ? next : blendCorners(this.#corners, next, weight);
     }
     this.#corners = next;
     return next;
@@ -146,6 +147,8 @@ export class Vision {
   #previewing = false;
   #previewBusy = false;
   #lastSummaryAt = 0;
+  /** The camera is on the player's head: the board moves in the picture all the time, so it is followed closely. */
+  moving = false;
   #frameTimer: ReturnType<typeof setInterval> | null = null;
   readonly stats: VisionStats = {
     mode: "idle",
@@ -199,7 +202,7 @@ export class Vision {
           this.#previewBusy = false;
         }
       }
-      setTimeout(tick, 400);
+      setTimeout(tick, this.moving ? 100 : 400);
     };
     void tick();
   }
@@ -304,7 +307,7 @@ export class Vision {
       debugLog("detect", { mode: this.stats.mode, n: this.stats.detections, ...summarise(det) });
     }
     if (goodFit(det.board)) {
-      const c = this.#corners.update(det.board.corners);
+      const c = this.#corners.update(det.board.corners, this.moving ? 0.8 : undefined);
       this.#handlers.onCorners?.(c);
       this.#handlers.onBoardRead?.(readBoard(det.update));
     }

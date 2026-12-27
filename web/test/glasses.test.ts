@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { describeMove, positionAfter, START_FEN } from "../src/chess/rules";
 import type { GameSnapshot } from "../src/game/types";
 import { clocksNow, Glasses } from "../src/io/glasses";
-import { lastMoves, panelView } from "../src/panel/view";
+import { backInside, lastMoves, panelView } from "../src/panel/view";
 
 const game = (over: Partial<GameSnapshot> = {}): GameSnapshot => ({
   mode: "computer",
@@ -142,4 +142,14 @@ describe("what the panel says", () => {
     expect(lastMoves(game({ sans: ["e4", "e5", "Nf3"] }), 2)).toEqual(["1. e4  e5", "2. Nf3"]);
     expect(lastMoves(game({ startFen: START_FEN.replace(" w ", " b "), sans: ["e5", "Nf3"] }))).toEqual(["1. …  e5", "2. Nf3"]);
   });
+});
+
+it("keeps the panel on the screen", () => {
+  expect(backInside(10, 90, 100)).toBe(0);
+  expect(backInside(-20, 60, 100)).toBe(20);
+  expect(backInside(50, 130, 100)).toBe(-30);
+  // larger than the screen: it must cover it
+  expect(backInside(-10, 140, 100)).toBe(0);
+  expect(backInside(30, 180, 100)).toBe(-30);
+  expect(backInside(-70, 80, 100)).toBe(20);
 });

@@ -25,10 +25,12 @@ web/src/
   chess/rules.ts          mosse, case, SAN/UCI (sulle regole di @chesscam/recorder)
   game/session.ts         il ciclo di gioco: tua mossa -> avversario -> esecuzione a mano
   game/notation.ts        mosse in italiano, per lo schermo e la voce
+  game/gestures.ts        i gesti: da mani a comandi
   vision/vision.ts        fotocamera e riconoscitore, angoli della scacchiera per la AR
   vision/boardRead.ts     lettura della scacchiera e differenze rispetto alla posizione attesa
   vision/boardColours.ts  controlla che la scacchiera non sia girata di 90°
   vision/cameras.ts       elenco, nomi e apertura delle fotocamere
+  vision/hands.ts         le mani viste dagli occhiali (MediaPipe), per i gesti
   ar/                     corrispondenza scacchiera <-> immagine e disegno AR
   opponents/              Stockfish (worker WASM) e Lichess Board API
   storage/                impostazioni, partite in corso, archivio (localStorage)
@@ -38,6 +40,14 @@ web/src/
   offline.ts              uso senza internet (service worker: sw.template.js, completato da vite.config.ts)
   ui/                     schermate
 ```
+
+## Occhiali collegati al PC
+
+Tutto avviene nel browser (Edge o Chrome), senza hub:
+
+- `io/xrealEye.ts` accende la Eye con WebHID. Può costruire solo due messaggi: leggere le funzioni USB e accendere o spegnere le due fotocamere. Sullo stesso canale passano gli aggiornamenti del firmware, quindi non va esteso.
+- `io/glassesScreen.ts` apre `panel.html#pc` sullo schermo degli occhiali; `io/pcPanel.ts` gli passa la partita con un BroadcastChannel.
+- La fotocamera si muove con la testa: `Vision.moving` segue la scacchiera da vicino, e `inferMoves` in `session.ts` ricava la mossa dalla posizione quando il riconoscitore non l'ha vista fare.
 
 ## Hub (`hub/`)
 

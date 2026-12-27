@@ -2,7 +2,9 @@
 
 ## In prova nella beta
 
-- **Occhiali XREAL:** un pannello con la mossa dell'avversario, la scacchiera e gli orologi. Passa da un PC sulla stessa rete Wi-Fi.
+- **Occhiali XREAL con un PC Windows, senza telefono:** la fotocamera Eye riconosce le mosse mentre guardi la scacchiera, e un pannello mostra la mossa dell'avversario, la scacchiera e gli orologi.
+- **Comandi con la mano:** sposti e ingrandisci il pannello, inizi la partita e confermi le mosse con un gesto.
+- **Occhiali XREAL con l'iPhone:** lo stesso pannello, passando da un PC sulla stessa rete Wi-Fi.
 
 ## 1.0.1
 

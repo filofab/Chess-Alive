@@ -60,6 +60,22 @@ Serve un account gratuito su [lichess.org](https://lichess.org) e un token, cio�
 - **Sfide ricevute:** compaiono in cima alla schermata iniziale mentre l'app è aperta.
 - Contro persone l'app non mostra mai aiuti del motore.
 
+## Con gli occhiali XREAL, senza telefono (beta)
+
+Con gli XREAL One Pro, la fotocamera Eye e un PC Windows giochi guardando la scacchiera: gli occhiali riconoscono le mosse e mostrano un pannello con la mossa dell'avversario.
+
+1. Collega gli occhiali al PC, premi *Windows+P* e scegli *Estendi*.
+2. Apri la [beta](https://filofab.github.io/Chess-Alive/beta/) con Edge o Chrome e tocca *Accendi la fotocamera degli occhiali*.
+3. Tocca *Apri il pannello negli occhiali*, poi *Pannello a schermo intero*.
+4. Scegli una partita e guarda la scacchiera finché leggi *Tutto pronto*. Dopo ogni mossa tienila sott'occhio per un paio di secondi.
+
+Con la mano, lontano dalla scacchiera:
+
+- **Pollice e indice uniti:** prendi il pannello e lo sposti. Con due mani lo ingrandisci o lo rimpicciolisci.
+- **Pollice in su per un secondo:** inizi la partita, o confermi di aver eseguito la mossa dell'avversario.
+
+Usare la Eye come fotocamera del PC non è una funzione ufficiale di XREAL: l'app chiede agli occhiali solo di accenderla, e la spegni con un pulsante. Un aggiornamento degli occhiali potrebbe farla smettere di funzionare.
+
 ## I tuoi dati
 
 Partite, impostazioni e token restano sul tuo telefono, e le immagini della fotocamera vengono analizzate lì senza essere inviate né salvate. Gli aggiornamenti non toccano né le partite né le impostazioni.
@@ -75,15 +91,15 @@ La versione in uso è scritta in fondo alla schermata iniziale. Gli aggiornament
 
 ## In arrivo
 
-1. Un pannello con la partita, sospeso accanto alla scacchiera, negli occhiali XREAL One Pro. È già in prova nella beta.
+1. Un pannello con la partita negli occhiali XREAL One Pro e i comandi con la mano. Sono già in prova nella beta.
 2. Le mosse dell'avversario ancorate alla scacchiera vera, viste negli occhiali.
-3. L'allineamento automatico con la fotocamera degli occhiali (XREAL Eye).
-4. In futuro, una scacchiera che muove i pezzi da sola.
+3. In futuro, una scacchiera che muove i pezzi da sola.
 
 ## Crediti e licenze
 
 - Riconoscimento delle mosse: [@chesscam/recorder](https://github.com/Pbatch/ChessCamRecorder) e il modello `chesscam-mobilenetv4` (MIT).
 - [Stockfish](https://github.com/nmrugg/stockfish.js) (GPL-3.0), distribuito senza modifiche con la sua licenza.
-- [LiteRT.js](https://github.com/google-ai-edge/LiteRT) di Google (Apache-2.0).
+- [LiteRT.js](https://github.com/google-ai-edge/LiteRT) e [MediaPipe](https://github.com/google-ai-edge/mediapipe) di Google (Apache-2.0).
+- Il modo di accendere la Eye su un PC è stato scoperto da [halone](https://github.com/HaloneXR/halone) e [xreal-server](https://github.com/KiwiQuest/xreal-server).
 
 Il codice è descritto in [docs/codice.md](docs/codice.md).

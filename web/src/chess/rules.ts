@@ -106,6 +106,23 @@ export const describeMove = (pos: Position, uciIn: string): MoveInfo | null => {
   return info;
 };
 
+/** Every legal move, as UCI (a promotion as all its four choices). */
+export const legalMoves = (pos: Position): string[] => {
+  const moves: string[] = [];
+  for (let from = 0; from < 64; from++) {
+    const piece = pos.board.get(from);
+    if (piece?.color !== pos.turn) continue;
+    for (let to = 0; to < 64; to++) {
+      const last = piece.role === "pawn" && (rankOf(to) === 0 || rankOf(to) === 7);
+      for (const promotion of last ? (["queen", "knight", "rook", "bishop"] as const) : [undefined]) {
+        const move = { from, to, promotion };
+        if (pos.isLegal(move)) moves.push(makeUci(move));
+      }
+    }
+  }
+  return moves;
+};
+
 /** Plays a list of UCI moves from a FEN and returns the resulting position (throws on an illegal move). */
 export const positionAfter = (startFen: string, ucis: readonly string[]): Position => {
   const pos = Position.fromFen(startFen);

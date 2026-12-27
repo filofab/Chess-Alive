@@ -4,6 +4,7 @@ import {
   boardLetters,
   type Color,
   describeMove,
+  legalMoves,
   type MoveInfo,
   movesTextToUci,
   otherColor,
@@ -39,6 +40,14 @@ export interface SessionConfig {
   verifyGraceMs?: number;
   /** Squares the player already said are right while setting up, though the camera sees them wrong. */
   ignoredSquares?: string[];
+  /**
+   * The camera moves (it is on the player's head) and may miss a move being made: when the board steadily shows the
+   * position after one of the player's legal moves, that move is taken as played.
+   */
+  inferMoves?: boolean;
+  /** Reads in a row, and time, for which that position must be seen. */
+  inferReads?: number;
+  inferMs?: number;
 }
 
 /** A move reported by the recogniser, being checked against the board reads that follow it. */
@@ -92,6 +101,8 @@ export class GameSession {
   /** Squares the player said are right as they are: not checked again until a move touches them. */
   #ignored = new Set<string>();
   #executedCount = 0;
+  /** The move the board seems to show, made while the camera was looking elsewhere. */
+  #inferred: { uci: string; reads: number; since: number; missed: number } | null = null;
   #clocks: Clocks | null = null;
   #result: GameResult | null = null;
   #evalCp: number | null = null;
@@ -113,6 +124,9 @@ export class GameSession {
       verifyWindowMs: 15_000,
       verifyGraceMs: 800,
       ignoredSquares: [],
+      inferMoves: false,
+      inferReads: 4,
+      inferMs: 1500,
       ...config
     };
     this.#deps = deps;
@@ -243,6 +257,9 @@ export class GameSession {
 
   /** A fresh read of the board from the camera. */
   onBoardRead(read: BoardRead): void {
+    if (this.#inferMove(read)) {
+      return;
+    }
     this.#checkMove(read);
     const expected = boardLetters(positionAfter(this.#config.startFen, this.#moves));
     if (this.#pending) {
@@ -559,6 +576,43 @@ export class GameSession {
     } else if (c.good >= total * 0.7) {
       this.#check = null; // confirmed by the board
     }
+  }
+
+  /** Takes as played the move that the position on the board shows, if the recogniser missed it. */
+  #inferMove(read: BoardRead): boolean {
+    const { startFen, inferMoves, inferReads, inferMs } = this.#config;
+    if (!inferMoves || this.#phase === "over" || this.#correcting !== null || this.#isOpponentTurn()) {
+      this.#inferred = null;
+      return false;
+    }
+    const pos = positionAfter(startFen, this.#moves);
+    const matches = (letters: (string | null)[]) => diffBoard(letters, read).every((d) => this.#ignored.has(d.square));
+    const seen = matches(boardLetters(pos))
+      ? undefined // nothing has moved
+      : legalMoves(pos).find((uci) => {
+          const info = describeMove(pos, uci);
+          return (
+            info !== null &&
+            moveSquares(info).every((sq) => read[squareIndexOf(sq)] !== undefined) &&
+            matches(boardLetters(positionAfter(startFen, [...this.#moves, uci])))
+          );
+        });
+    if (seen === undefined) {
+      // A blurred read now and then doesn't start the wait again
+      if (this.#inferred && ++this.#inferred.missed > 1) this.#inferred = null;
+      return false;
+    }
+    const now = this.#now();
+    if (this.#inferred?.uci !== seen) {
+      this.#inferred = { uci: seen, reads: 0, since: now, missed: 0 };
+    }
+    this.#inferred.missed = 0;
+    this.#inferred.reads++;
+    if (this.#inferred.reads < inferReads || now - this.#inferred.since < inferMs) {
+      return false;
+    }
+    this.#inferred = null;
+    return this.#acceptUserMove(seen, true);
   }
 
   /** Index of the player's most recent move, or -1. */

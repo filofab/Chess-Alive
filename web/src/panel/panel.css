@@ -41,6 +41,34 @@ ul {
 .panel.right {
   justify-content: flex-end;
 }
+.place {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: calc(2 * var(--u));
+  outline: calc(0.5 * var(--u)) dashed transparent;
+  outline-offset: calc(2 * var(--u));
+}
+.place.held {
+  outline-color: var(--accent);
+}
+.sign {
+  position: fixed;
+  top: 5vmin;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 1vmin;
+  padding: 2vmin 3vmin;
+  border: 0.4vmin solid var(--accent);
+  border-radius: 2vmin;
+  background: #000;
+  font-size: 4vmin;
+}
+.sign progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
 .view {
   display: flex;
   align-items: center;
@@ -124,6 +152,17 @@ ul {
   font-size: calc(7 * var(--u));
   line-height: 1.12;
 }
+.now.alert {
+  border-color: var(--warn);
+}
+.now ul {
+  margin-top: calc(1.4 * var(--u));
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(1 * var(--u));
+}
 .now.quiet h1 {
   font-size: calc(5 * var(--u));
   font-weight: 600;
@@ -148,6 +187,9 @@ ul {
 .warning h2 {
   color: var(--warn);
   font-size: 1.15em;
+}
+.unseen {
+  color: var(--warn);
 }
 .moves {
   list-style: none;

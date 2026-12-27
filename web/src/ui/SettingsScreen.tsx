@@ -113,7 +113,7 @@ export function SettingsScreen({
           <a href="https://github.com/Pbatch/ChessCamRecorder" target="_blank" rel="noreferrer">
             ChessCam Recorder
           </a>{" "}
-          (MIT) · LiteRT.js di Google (Apache-2.0)
+          (MIT) · LiteRT.js e MediaPipe di Google (Apache-2.0)
         </p>
       </section>
     </div>

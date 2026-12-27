@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -148,12 +148,14 @@ const offlineApp = (): Plugin => {
     closeBundle() {
       if (CHANNEL === "beta") {
         betaLook(outDir);
+      } else {
+        rmSync(join(outDir, "vendor/mediapipe"), { recursive: true, force: true }); // hand signs: only with the glasses
       }
       const files = readdirSync(outDir, { recursive: true, withFileTypes: true })
         .filter((f) => f.isFile())
         .map((f) => join(f.parentPath, f.name).slice(outDir.length).replaceAll("\\", "/"))
         // The recogniser's runtimes are saved when used; the licence texts and maps aren't needed offline
-        .filter((f) => !/^(sw\.js|vendor\/litert\/.*|.*\.map|.*\.txt|_headers)$/.test(f))
+        .filter((f) => !/^(sw\.js|vendor\/(litert|mediapipe)\/.*|.*\.map|.*\.txt|_headers)$/.test(f))
         .sort();
       const hash = createHash("sha256");
       for (const f of files) {

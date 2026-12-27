@@ -20,6 +20,8 @@ export interface Settings {
   videoSource: "camera" | "file";
   /** Which of the phone's cameras to use; null = the rear one the phone prefers. */
   camera: CameraChoice | null;
+  /** Commands by hand signs, with the glasses' camera. */
+  gestures: boolean;
   /** The explanation of where the games are kept has been read (it opens by itself the first time). */
   privacySeen: boolean;
 }
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   increment: 10,
   videoSource: "camera",
   camera: null,
+  gestures: true,
   privacySeen: false
 };
 

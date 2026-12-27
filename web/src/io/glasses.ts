@@ -4,6 +4,7 @@ import { SOURCE_PATH, type SourceMessage, type SourceReply } from "@shared/proto
 import { BETA } from "../channel";
 import type { GameSnapshot } from "../game/types";
 import type { MoveOutput } from "./moveOutput";
+import { pcPanel } from "./pcPanel";
 
 export interface GlassesStatus {
   /** This page comes from the hub. */
@@ -119,4 +120,5 @@ export const glasses = new Glasses();
 /** For now the glasses are only in the beta (and in development). */
 if (typeof window !== "undefined" && (BETA || import.meta.env.DEV) && !import.meta.env.VITEST) {
   void glasses.start();
+  pcPanel.start();
 }

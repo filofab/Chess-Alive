@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type BoardCorners, boardToImage, imageToSquare, invert, type Point } from "../ar/homography";
+import { type BoardCorners, boardToImage, cornerDistance, imageToSquare, invert, type Point } from "../ar/homography";
 import { drawOverlay } from "../ar/overlay";
 import { boardLetters, type Color, describeMove, positionAfter, START_FEN, uciToMovesText } from "../chess/rules";
 import { formatClock, moveSpeech, moveSteps, moveText, pieceName } from "../game/notation";
 import { debugLog, debugStart } from "../debug/telemetry";
 import { GameSession } from "../game/session";
 import type { GameSnapshot, Mode } from "../game/types";
+import { type GestureEvent, Gestures } from "../game/gestures";
 import { glasses } from "../io/glasses";
 import { fanOut } from "../io/moveOutput";
+import { pcPanel } from "../io/pcPanel";
 import { speak, unlockSpeech, voiceOutput } from "../io/voice";
 import { openLichessGame } from "../opponents/lichess";
 import { StockfishOpponent } from "../opponents/stockfish";
@@ -18,11 +20,13 @@ import { deleteOngoing, saveOngoing } from "../storage/ongoing";
 import type { Settings } from "../storage/settings";
 import { type BoardRead, diffBoard, type SquareDiff } from "../vision/boardRead";
 import { boardColours } from "../vision/boardColours";
-import { activeCamera, type CameraChoice, cameraName, listCameras, openCamera, stopStream } from "../vision/cameras";
+import { activeCamera, type CameraChoice, cameraName, isGlassesCamera, listCameras, openCamera, stopStream } from "../vision/cameras";
+import { watchHands } from "../vision/hands";
 import { Vision, type VisionStats } from "../vision/vision";
 import { BoardDiagram } from "./BoardDiagram";
 import { useGlasses } from "./GlassesSection";
 import { HistoryNav, MoveList, useHistory } from "./GameHistory";
+import { usePanelOpen } from "./PcGlasses";
 import type { GameSetup } from "./setup";
 
 interface Props {
@@ -55,6 +59,14 @@ const CORNER_HINT: Record<(typeof CORNER_ORDER)[number], string> = {
   h8: "h8 (torre nera lato re)",
   a8: "a8 (torre nera lato donna)"
 };
+
+/** Longer than a glance away, before telling the player to look at the board. */
+const UNSEEN_MS = 4000;
+/** How old the board's place in the picture may be, for the hand signs. */
+const BOARD_FRESH_MS = 1500;
+
+/** The colours of the squares are checked only if the board moves less than this share of the picture between two looks. */
+const STILL_SHARE = 0.01;
 
 const colourCanvas = document.createElement("canvas");
 
@@ -93,6 +105,9 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
   const sessionRef = useRef<GameSession | null>(null);
   const infoRef = useRef<GameInfo | null>(null);
   const cornersRef = useRef<BoardCorners | null>(null);
+  const boardSeenAtRef = useRef(0);
+  /** The board moved in the picture since the last look (the player is turning their head). */
+  const shiftingRef = useRef(false);
   const snapRef = useRef<GameSnapshot | null>(null);
   const stageRef = useRef<Stage>("loading");
   const settingsRef = useRef(settings);
@@ -135,6 +150,18 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
   const [switching, setSwitching] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const inGlasses = useGlasses();
+  /** The camera is the glasses': it moves with the player's head. */
+  const [onHead, setOnHead] = useState(false);
+  const onHeadRef = useRef(false);
+  const panelOpen = usePanelOpen();
+  const sayYesRef = useRef<{ label: string; act: () => void } | null>(null);
+
+  const cameraOpened = (stream: MediaStream) => {
+    setCameraId(activeCamera(stream));
+    onHeadRef.current = isGlassesCamera(stream.getVideoTracks()[0]?.label ?? "");
+    setOnHead(onHeadRef.current);
+    if (visionRef.current) visionRef.current.moving = onHeadRef.current;
+  };
 
   const setStage = (s: Stage) => {
     debugLog("stage", s);
@@ -156,7 +183,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
     setSetupDiffs(diffs);
     // A board turned by 90 degrees makes the recogniser read the pieces one square off
     const corners = settingsRef.current.manualCorners ?? cornersRef.current;
-    const colours = corners && videoRef.current ? readColours(videoRef.current, corners, expected) : null;
+    const colours = corners && videoRef.current && !shiftingRef.current ? readColours(videoRef.current, corners, expected) : null;
     if (colours) {
       if (colours === "turned") debugLog("board-turned");
       setTurned(colours === "turned");
@@ -198,7 +225,10 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
     const startVision = async () => {
       const vision = new Vision(video, {
         onCorners: (c) => {
+          const before = cornersRef.current;
+          shiftingRef.current = Boolean(c && before && cornerDistance(before, c) > STILL_SHARE * videoRef.current!.videoWidth);
           cornersRef.current = c;
+          boardSeenAtRef.current = performance.now();
           setBoardFound(true);
         },
         onBoardRead,
@@ -210,6 +240,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
           }
         }
       });
+      vision.moving = onHeadRef.current;
       visionRef.current = vision;
       setStatus("Carico il riconoscimento (circa 22 MB la prima volta)…");
       await vision.load();
@@ -251,7 +282,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
           return;
         }
         video.srcObject = stream;
-        setCameraId(activeCamera(stream));
+        cameraOpened(stream);
         void listCameras().then((list) => {
           debugLog("cameras", list.map((c) => c.label));
           if (!cancelled) setCameras(list);
@@ -298,6 +329,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
       streamRef.current = null;
       infoRef.current?.opponent?.dispose();
       glasses.clear();
+      pcPanel.clear();
       void wakeLockRef.current?.release().catch(() => undefined);
       if (video.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
     };
@@ -318,9 +350,8 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
       streamRef.current = stream;
       video.srcObject = stream;
       await video.play().catch(() => undefined);
-      const active = activeCamera(stream);
-      setCameraId(active);
-      debugLog("camera-switch", { wanted: camera.label, ok: active === camera.id });
+      cameraOpened(stream);
+      debugLog("camera-switch", { wanted: camera.label, ok: activeCamera(stream) === camera.id });
       // The board is somewhere else in the new picture: look for it again
       cornersRef.current = null;
       setBoardFound(false);
@@ -500,12 +531,13 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
         userColor: info.userColor,
         startFen: info.startFen,
         initialMoves: info.moves,
-        ignoredSquares: [...acceptedRef.current]
+        ignoredSquares: [...acceptedRef.current],
+        inferMoves: onHeadRef.current
       },
       {
         opponent: info.opponent,
         recorder,
-        output: fanOut([voiceOutput(() => settingsRef.current.voice), glasses.output])
+        output: fanOut([voiceOutput(() => settingsRef.current.voice), glasses.output, pcPanel.output])
       }
     );
     sessionRef.current = session;
@@ -610,6 +642,96 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
     );
   };
 
+  // --- The XREAL glasses on this computer ------------------------------------------------------------------------
+  const gestures = onHead && panelOpen && settings.gestures && stage !== "loading";
+  const ready = stage === "setup" && boardFound && !turned && setupDiffs.length === 0;
+  // What a thumb up means now
+  sayYesRef.current = ready
+    ? { label: resume ? "Riprendo la partita" : "Inizio la partita", act: () => void startGame(true) }
+    : stage !== "playing" || !snap || snap.correcting
+      ? null
+      : snap.doubt
+        ? { label: "La mossa è giusta", act: () => sessionRef.current?.dismissDoubt() }
+        : snap.pending
+          ? { label: "Mossa eseguita", act: () => sessionRef.current?.confirmExecuted() }
+          : null;
+
+  useEffect(() => {
+    const game = infoRef.current;
+    if (stage === "playing") return;
+    if (stage === "loading" || !game) {
+      pcPanel.setup({
+        title: error ? "C'è un problema" : "Preparo la partita…",
+        lines: [error ?? "Ci vuole qualche secondo"],
+        tone: error ? "warn" : "act",
+        fen: START_FEN,
+        orientation: "white",
+        marked: []
+      });
+      return;
+    }
+    const lines = !boardFound
+      ? ["Guardala in modo da vedere tutti e 4 gli angoli"]
+      : turned
+        ? ["Nell'angolo in basso a destra del Bianco ci va una casa chiara"]
+        : setupDiffs.length > 0
+          ? [`Controlla ${setupDiffs.slice(0, 6).map((d) => d.square).join(", ")}${setupDiffs.length > 6 ? "…" : ""}`]
+          : [gestures ? "👍 Pollice in su per iniziare" : "Premi Inizia sul PC"];
+    pcPanel.setup({
+      title: !boardFound ? "Cerco la scacchiera…" : turned ? "La scacchiera è girata di 90°" : setupDiffs.length > 0 ? "Disponi i pezzi" : "Tutto pronto",
+      lines,
+      tone: !boardFound ? "act" : turned || setupDiffs.length > 0 ? "warn" : "ok",
+      fen: positionAfter(game.startFen, game.moves).fen(),
+      orientation: game.userColor ?? "white",
+      marked: setupDiffs.map((d) => d.square)
+    });
+  }, [stage, error, boardFound, turned, setupDiffs, gestures]);
+
+  useEffect(() => {
+    if (!onHead || stage !== "playing") return;
+    const id = setInterval(() => pcPanel.boardSeen(performance.now() - boardSeenAtRef.current < UNSEEN_MS), 500);
+    return () => clearInterval(id);
+  }, [onHead, stage]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!gestures || !video) return;
+    let stop: (() => void) | undefined;
+    let left = false;
+    let holding = false;
+    const signs = new Gestures((e: GestureEvent) => {
+      const yes = sayYesRef.current;
+      if (e.type === "yes") {
+        debugLog("gesture-yes", yes?.label);
+        yes?.act();
+      } else if (e.type === "sign") {
+        pcPanel.send({ to: "panel", type: "sign", label: yes?.label ?? null, progress: e.progress });
+      } else {
+        if (e.type === "held") holding = e.held;
+        pcPanel.send({ to: "panel", ...e });
+      }
+    });
+    watchHands(
+      video,
+      (hands, aspect, now) => {
+        const c = now - boardSeenAtRef.current < BOARD_FRESH_MS ? cornersRef.current : null;
+        const board = c && [c.a1, c.h1, c.h8, c.a8].map(([x, y]) => ({ x: x / video.videoWidth, y: y / video.videoHeight }));
+        signs.update(hands, board, aspect, now);
+      },
+      () => holding
+    )
+      .then((s) => (left ? s() : (stop = s)))
+      .catch((e) => {
+        console.warn("hands", e);
+        setNote("I comandi con la mano non sono disponibili: serve internet la prima volta.");
+      });
+    return () => {
+      left = true;
+      stop?.();
+      signs.reset();
+    };
+  }, [gestures]);
+
   // --- Render --------------------------------------------------------------------------------------------------
   const info = infoRef.current;
   const resuming = Boolean(resume) || (info?.mode === "lichess" && info.moves.length > 1);
@@ -683,7 +805,11 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
             <h2>{resuming ? "Riprendi la partita" : "Prepara la scacchiera"}</h2>
             {cameraPicker}
             <ol>
+              {onHead ? (
+                <li>Con gli occhiali addosso guarda la scacchiera: devono vedersi i 4 angoli.</li>
+              ) : (
               <li>Telefono fermo su un supporto, di lato e un po' in alto: devono vedersi i 4 angoli. Se non ci stanno, scegli l'ultra-grandangolo (0,5×) nel menu Fotocamera.</li>
+              )}
               <li>Il Bianco ha una casa chiara nell'angolo in basso a destra.</li>
               <li>Luce uniforme, senza ombre forti né riflessi sui pezzi.</li>
               <li>{info.moves.length ? "Disponi i pezzi come nello schema qui sotto: comprende già l'ultima mossa giocata, evidenziata." : "Disponi i pezzi nella posizione iniziale."}</li>

@@ -1,13 +1,17 @@
 import { useSyncExternalStore } from "react";
 import { BETA } from "../channel";
 import { glasses } from "../io/glasses";
+import { canTurnOnEye } from "../io/xrealEye";
+import type { Settings } from "../storage/settings";
+import { PcGlasses } from "./PcGlasses";
 
 export const useGlasses = () => useSyncExternalStore(glasses.subscribe, glasses.status);
 
 /** Whether the game will show in the XREAL glasses. */
-export function GlassesSection() {
+export function GlassesSection({ settings, set }: { settings: Settings; set: (patch: Partial<Settings>) => void }) {
   const { hub, connected, displays } = useGlasses();
-  if (!hub && !BETA) return null;
+  if (!hub && !BETA && !import.meta.env.DEV) return null;
+  if (!hub && canTurnOnEye()) return <PcGlasses settings={settings} set={set} />;
   return (
     <section className="card">
       <h2>

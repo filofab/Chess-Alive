@@ -59,6 +59,14 @@ export const panelView = (s: GameSnapshot): PanelView => {
   return view(s.mode === "record" ? `Muove il ${side(s.turn)}` : "Tocca a te", { tone: "turn", steps: check ? [check] : [], warning });
 };
 
+/** How far to move something that goes from `low` to `high` so that it stays within 0..size (or covers it, if larger). */
+export const backInside = (low: number, high: number, size: number): number => {
+  const fits = high - low <= size;
+  if (fits ? low < 0 : low > 0) return -low;
+  if (fits ? high > size : high < size) return size - high;
+  return 0;
+};
+
 /** The last moves, numbered: "12. Cf3 d5". */
 export const lastMoves = (s: GameSnapshot, count = 3): string[] => {
   const blackStarts = s.startFen.split(" ")[1] === "b" ? 1 : 0;

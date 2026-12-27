@@ -8,11 +8,12 @@ const ENGINE = `${STORE}-engine-__ENGINE__`;
 
 // The app's own files, replaced as a whole when a new version is published
 const APP = `${STORE}-app-${VERSION}`;
-// ENGINE: the recogniser's model and runtime (about 33 MB), kept across versions. Only the runtime this phone uses is
-// stored, the first time it is loaded.
+// ENGINE: the recogniser's model and runtime (about 33 MB), and those for the hand signs (22 MB, only with the glasses),
+// kept across versions. Only what this device uses is stored, the first time it is loaded.
 const isEngine = (url) =>
   (url.hostname === "huggingface.co" && url.pathname.endsWith(".tflite")) ||
-  (url.origin === self.location.origin && url.pathname.includes("/vendor/litert/"));
+  (url.hostname === "storage.googleapis.com" && url.pathname.endsWith(".task")) ||
+  (url.origin === self.location.origin && /\/vendor\/(litert|mediapipe)\//.test(url.pathname));
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(APP).then((cache) => cache.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))));
