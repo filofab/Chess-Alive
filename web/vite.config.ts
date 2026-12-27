@@ -1,0 +1,150 @@
+import { createHash } from "node:crypto";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import type { IncomingMessage } from "node:http";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import basicSsl from "@vitejs/plugin-basic-ssl";
+import react from "@vitejs/plugin-react";
+import { defineConfig, type Plugin } from "vite";
+
+// Cross-origin isolation lets LiteRT.js use several threads where the browser supports it
+// (Chrome/Android). Safari ignores "credentialless" and simply runs single-threaded.
+const isolation = {
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Embedder-Policy": "credentialless"
+};
+
+const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+const shared = fileURLToPath(new URL("../shared", import.meta.url));
+const debugDir = fileURLToPath(new URL("./.debug", import.meta.url));
+
+// In dev, /ws goes to the hub (hub/), so the page and its WebSocket share one origin and one certificate.
+const HUB_WS = process.env.HUB_WS ?? "ws://localhost:8080";
+const proxy = { "/ws": { target: HUB_WS, ws: true, changeOrigin: true } };
+
+const readBody = (req: IncomingMessage, limit: number) =>
+  new Promise<Buffer>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error("too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+
+// Dev only: receives the phone's diagnostics (src/debug/telemetry.ts) into web/.debug/<session>/
+const debugSink = (): Plugin => ({
+  name: "chess-alive-debug-sink",
+  apply: "serve",
+  configureServer(server) {
+    server.middlewares.use("/__debug", (req, res) => {
+      const url = new URL(req.url ?? "/", "http://dev");
+      const session = url.searchParams.get("s") ?? "";
+      if (req.method !== "POST" || !/^[\w-]{1,80}$/.test(session)) {
+        res.statusCode = 400;
+        res.end();
+        return;
+      }
+      const dir = join(debugDir, session);
+      readBody(req, 8 * 1024 * 1024)
+        .then((body) => {
+          if (url.pathname === "/log") {
+            mkdirSync(dir, { recursive: true });
+            appendFileSync(join(dir, "log.ndjson"), body);
+          } else if (url.pathname === "/frame") {
+            const t = String(Number(url.searchParams.get("t")) || 0).padStart(8, "0");
+            const tag = (url.searchParams.get("tag") ?? "").replace(/\W/g, "").slice(0, 20);
+            mkdirSync(join(dir, "frames"), { recursive: true });
+            writeFileSync(join(dir, "frames", `${t}-${tag}.jpg`), body);
+          }
+          res.statusCode = 204;
+          res.end();
+        })
+        .catch(() => {
+          res.statusCode = 413;
+          res.end();
+        });
+    });
+  }
+});
+
+const version = (name: string): string =>
+  JSON.parse(readFileSync(new URL(`./node_modules/${name}/package.json`, import.meta.url), "utf8")).version;
+
+// The recogniser's worker reads its runtime script with a synchronous request, which some browsers don't pass through
+// the service worker: offline it would fail. Here it is fetched first, asynchronously, and the request is only a fallback.
+const offlineRuntime = (): Plugin => ({
+  name: "chess-alive-offline-runtime",
+  transform(code, id) {
+    if (!/@chesscam[\\/]recorder[\\/]dist[\\/]vision[\\/]worker\.js/.test(id)) {
+      return;
+    }
+    const replaceOnce = (from: string, to: string) => {
+      if (code.split(from).length !== 2) {
+        throw new Error(`@chesscam/recorder's worker has changed: update offlineRuntime ("${from}")`);
+      }
+      code = code.replace(from, () => to);
+    };
+    replaceOnce("for (const url of urls) {", "for (const url of urls) {\nif (scope.__runtime?.url === url) { runtimeUrl = url; globalThis.eval(scope.__runtime.text); continue; }");
+    replaceOnce(
+      "await loadLiteRt(wasmUrl,",
+      `const runtimeName = !(await supportsFeature("relaxedSimd")) ? "litert_wasm_compat_internal.js" : threaded ? "litert_wasm_threaded_internal.js" : "Suspending" in WebAssembly ? "litert_wasm_jspi_internal.js" : "litert_wasm_internal.js";
+    const runtimeFile = wasmUrl + (wasmUrl.endsWith("/") ? "" : "/") + runtimeName;
+    const runtime = await fetch(runtimeFile);
+    if (runtime.ok) globalThis.__runtime = { url: runtimeFile, text: (await runtime.text()) + "\\n//# sourceURL=" + runtimeFile };
+    await loadLiteRt(wasmUrl,`
+    );
+    return { code, map: null };
+  }
+});
+
+// Writes dist/sw.js: the service worker with the list of the app's files (see sw.template.js)
+const offlineApp = (): Plugin => {
+  let outDir = "";
+  return {
+    name: "chess-alive-offline-app",
+    apply: "build",
+    configResolved(config) {
+      outDir = fileURLToPath(new URL(`${config.build.outDir}/`, import.meta.url));
+    },
+    closeBundle() {
+      const files = readdirSync(outDir, { recursive: true, withFileTypes: true })
+        .filter((f) => f.isFile())
+        .map((f) => join(f.parentPath, f.name).slice(outDir.length).replaceAll("\\", "/"))
+        // The recogniser's runtimes are saved when used; the licence texts and maps aren't needed offline
+        .filter((f) => !/^(sw\.js|vendor\/litert\/.*|.*\.map|.*\.txt|_headers)$/.test(f))
+        .sort();
+      const hash = createHash("sha256");
+      for (const f of files) {
+        hash.update(f).update(readFileSync(join(outDir, f)));
+      }
+      const template = readFileSync(new URL("./sw.template.js", import.meta.url), "utf8");
+      hash.update(template);
+      const filled = template
+        .replace("__VERSION__", hash.digest("hex").slice(0, 12))
+        .replace("__FILES__", JSON.stringify(files.map((f) => `./${f}`)))
+        .replace("__ENGINE__", `${version("@chesscam/recorder")}-${version("@litertjs/core")}`);
+      writeFileSync(join(outDir, "sw.js"), filled);
+    }
+  };
+};
+
+// `--mode http` serves plain HTTP (fine on localhost); otherwise HTTPS with a self-signed certificate, which phones on
+// the LAN need for camera access.
+export default defineConfig(({ mode, command }) => ({
+  // Relative addresses, so the built app works in any folder of any site
+  base: command === "build" ? "./" : "/",
+  plugins: [react(), ...(mode === "http" ? [] : [basicSsl()]), debugSink(), offlineRuntime(), offlineApp()],
+  worker: { format: "es", plugins: () => [offlineRuntime()] },
+  resolve: { alias: { "@shared": shared } },
+  optimizeDeps: { exclude: ["@chesscam/recorder"] },
+  server: { host: true, headers: isolation, proxy, fs: { allow: [repoRoot] } },
+  preview: { host: true, headers: isolation, proxy }
+}));

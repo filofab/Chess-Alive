@@ -1,0 +1,25 @@
+{
+  "name": "chess-alive-hub",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Relays the game state from the iPhone to the XREAL glasses over WebSocket, and serves the web app.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "start:full": "npm --prefix ../web run build && node src/main.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "selfsigned": "^5.5.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.1.2"
+  }
+}
