@@ -549,3 +549,48 @@ a {
   text-align: center;
   font-size: 0.8rem;
 }
+
+.title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.help-button {
+  flex: 0 0 auto;
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+dialog.help {
+  width: min(92vw, 460px);
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: inherit;
+}
+dialog.help::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+dialog.help > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1.2rem;
+}
+dialog.help h2 {
+  margin: 0;
+}
+dialog.help ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  line-height: 1.4;
+}

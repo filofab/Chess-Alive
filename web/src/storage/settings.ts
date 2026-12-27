@@ -14,6 +14,8 @@ export interface Settings {
   increment: number;
   /** Where the board image comes from: the camera, or a video file (for testing). */
   videoSource: "camera" | "file";
+  /** The explanation of where the games are kept has been read (it opens by itself the first time). */
+  privacySeen: boolean;
 }
 
 const KEY = "chess-alive:settings";
@@ -28,7 +30,8 @@ export const DEFAULT_SETTINGS: Settings = {
   manualCorners: null,
   minutes: 15,
   increment: 10,
-  videoSource: "camera"
+  videoSource: "camera",
+  privacySeen: false
 };
 
 export const loadSettings = (): Settings => {

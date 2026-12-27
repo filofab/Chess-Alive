@@ -6,6 +6,7 @@ import { deleteOngoing, listOngoing, type OngoingGame } from "../storage/ongoing
 import { isInstalled, type OfflineState, prepareOffline, watchUpdates } from "../offline";
 import type { Settings } from "../storage/settings";
 import { BoardDiagram } from "./BoardDiagram";
+import { PrivacyHelp } from "./PrivacyHelp";
 import type { GameSetup } from "./setup";
 
 interface Props {
@@ -102,14 +103,25 @@ function OngoingSection({ onStart }: Pick<Props, "onStart">) {
 
 export function Home({ settings, setSettings, onStart, onArchive, onSettings }: Props) {
   const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
+  const [help, setHelp] = useState(!settings.privacySeen);
+  const closeHelp = () => {
+    setHelp(false);
+    if (!settings.privacySeen) set({ privacySeen: true });
+  };
   const [update, setUpdate] = useState<(() => void) | null>(null);
   useEffect(() => watchUpdates((apply) => setUpdate(() => apply)), []);
   return (
     <div className="page">
       <header className="title">
-        <h1>Chess Alive</h1>
-        <p>Scacchiera vera, fotocamera e realtà aumentata</p>
+        <div>
+          <h1>Chess Alive</h1>
+          <p>Scacchiera vera, fotocamera e realtà aumentata</p>
+        </div>
+        <button className="help-button" onClick={() => setHelp(true)} aria-label="Chi vede le mie partite?">
+          ?
+        </button>
       </header>
+      <PrivacyHelp open={help} onClose={closeHelp} />
 
       {update && (
         <section className="card">
