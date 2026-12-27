@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { BETA } from "../channel";
 import type { Color } from "../chess/rules";
 import { LEVELS } from "../opponents/stockfish";
 import { isInstalled, type OfflineState, prepareOffline, watchUpdates } from "../offline";
 import type { Settings } from "../storage/settings";
+import { ChallengesSection } from "./ChallengesSection";
 import { ColorPicker } from "./ColorPicker";
 import { LichessSection } from "./LichessSection";
 import { OngoingSection } from "./OngoingSection";
@@ -64,7 +66,9 @@ export function Home({ settings, setSettings, onStart, onArchive, onSettings }: 
     <div className="page">
       <header className="title">
         <div>
-          <h1>Chess Alive</h1>
+          <h1>
+            Chess Alive {BETA && <span className="beta">beta</span>}
+          </h1>
           <p>Scacchiera vera, fotocamera e realtà aumentata</p>
         </div>
         <button className="help-button" onClick={() => setHelp(true)} aria-label="Chi vede le mie partite?">
@@ -82,6 +86,7 @@ export function Home({ settings, setSettings, onStart, onArchive, onSettings }: 
         </section>
       )}
 
+      <ChallengesSection lichess={lichess} />
       <OngoingSection lichess={lichess} onStart={onStart} />
 
       <section className="card">
@@ -116,7 +121,10 @@ export function Home({ settings, setSettings, onStart, onArchive, onSettings }: 
         <button onClick={onArchive}>Archivio partite</button>
         <button onClick={onSettings}>Impostazioni</button>
       </nav>
-      <p className="hint version">Versione {__BUILD__}</p>
+      <p className="hint version">
+        Versione {BETA ? "beta del " : ""}
+        {__BUILD__}
+      </p>
     </div>
   );
 }

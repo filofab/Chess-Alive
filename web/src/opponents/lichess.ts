@@ -65,6 +65,42 @@ export type Pace = { limitSec: number; incrementSec: number } | { days: number }
 const paceParams = (pace: Pace): Record<string, number> =>
   "days" in pace ? { days: pace.days } : { "clock.limit": pace.limitSec, "clock.increment": pace.incrementSec };
 
+/** A challenge received from another player. */
+export interface LichessChallenge {
+  id: string;
+  from: string;
+  rated: boolean;
+  /** The side this player would have; null if drawn at random. */
+  color: Color | null;
+  /** Null: no time limit. */
+  pace: Pace | null;
+  /** Why it can't be played on a real board, if so. */
+  obstacle: "variant" | "speed" | null;
+}
+
+/** Reads a "challenge" event. Null if it isn't one received by `myId` (Lichess also announces those we send). */
+export const receivedChallenge = (e: Record<string, unknown>, myId: string): LichessChallenge | null => {
+  const c = e.challenge as Record<string, unknown> | undefined;
+  const from = c?.challenger as Record<string, unknown> | null | undefined;
+  if (!c || typeof c.id !== "string" || from?.id === myId) return null;
+  const time = (c.timeControl ?? {}) as Record<string, unknown>;
+  // Challenges already waiting when we connect come without `compat`: Lichess's rule is "blitz or slower"
+  const board = (e.compat as Record<string, unknown> | undefined)?.board ?? !["ultraBullet", "bullet"].includes(String(c.speed));
+  return {
+    id: c.id,
+    from: from ? playerName(from) : "Un giocatore anonimo",
+    rated: Boolean(c.rated),
+    color: c.color === "white" ? "black" : c.color === "black" ? "white" : null, // Lichess gives the challenger's
+    pace:
+      time.type === "clock"
+        ? { limitSec: Number(time.limit), incrementSec: Number(time.increment) }
+        : time.type === "correspondence"
+          ? { days: Number(time.daysPerTurn) }
+          : null,
+    obstacle: !["standard", "fromPosition"].includes(String((c.variant as Record<string, unknown>)?.key)) ? "variant" : board ? null : "speed"
+  };
+};
+
 /** A game in progress on Lichess. */
 export interface LichessOngoing {
   gameId: string;
@@ -187,6 +223,15 @@ export class LichessClient {
       if (e.done === "accepted" || e.done === "declined" || e.done === "canceled") answer = e.done;
     });
     return answer;
+  }
+
+  /** The game that starts has the same id as the challenge. */
+  acceptChallenge(id: string) {
+    return this.#post(`/api/challenge/${id}/accept`);
+  }
+
+  declineChallenge(id: string, reason: "generic" | "variant" | "tooFast" = "generic") {
+    return this.#post(`/api/challenge/${id}/decline`, { reason });
   }
 
   cancelChallenge(id: string) {

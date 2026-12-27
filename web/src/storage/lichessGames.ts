@@ -1,5 +1,6 @@
 // The Lichess games played with this app. Lichess keeps the games themselves; here we remember which ones to put in
 // the archive when they end, even while the app is closed, and the names the player gave them.
+import { STORE } from "../channel";
 import type { Color } from "../chess/rules";
 import type { LichessClient } from "../opponents/lichess";
 import { gameRecord, type SavedGame, saveGame } from "./games";
@@ -11,7 +12,7 @@ export interface TrackedGame {
   opponent: string;
 }
 
-const KEY = "chess-alive:lichess-games";
+const KEY = `${STORE}:lichess-games`;
 
 export const listTracked = (): TrackedGame[] => {
   try {

@@ -1,19 +1,20 @@
 // Using the app without the PC and without internet: the service worker (sw.template.js) keeps its files on the phone,
 // and the recogniser is loaded once so that it is kept too. Only in the published build, not in development.
 import { DEFAULT_MODEL_URL } from "@chesscam/recorder";
+import { STORE } from "./channel";
 import { getModel } from "./vision/vision";
+
+/** This version's own service worker. The stable version's one also covers ./beta/ until the beta has its own. */
+const workerUrl = () => new URL("./sw.js", location.href).href;
 
 export type OfflineState = "unsupported" | "preparing" | "ready" | "failed";
 
 /** Whether the model and the runtime this phone uses are stored. */
 const engineSaved = async (): Promise<boolean> => {
-  if (!(await caches.match(DEFAULT_MODEL_URL))) {
-    return false;
-  }
   for (const name of await caches.keys()) {
-    if (name.startsWith("chess-alive-engine-")) {
+    if (name.startsWith(`${STORE}-engine-`)) {
       const urls = (await (await caches.open(name)).keys()).map((r) => r.url);
-      return urls.some((u) => u.endsWith(".wasm")) && urls.some((u) => u.endsWith(".js"));
+      return urls.includes(DEFAULT_MODEL_URL) && urls.some((u) => u.endsWith(".wasm")) && urls.some((u) => u.endsWith(".js"));
     }
   }
   return false;
@@ -21,8 +22,7 @@ const engineSaved = async (): Promise<boolean> => {
 
 /** Resolves once the service worker handles this page's requests. */
 const controlled = async (): Promise<void> => {
-  await navigator.serviceWorker.ready;
-  if (!navigator.serviceWorker.controller) {
+  while (navigator.serviceWorker.controller?.scriptURL !== workerUrl()) {
     await new Promise<void>((resolve) => {
       navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), { once: true });
     });
@@ -34,7 +34,7 @@ export const prepareOffline = async (): Promise<OfflineState> => {
     return "unsupported";
   }
   try {
-    await navigator.serviceWorker.register("./sw.js");
+    await navigator.serviceWorker.register(workerUrl());
     await controlled();
     // Asks the browser not to clear the saved games and files when space runs low
     await navigator.storage?.persist?.().catch(() => false);
@@ -73,7 +73,7 @@ export const watchUpdates = (onReady: (apply: () => void) => void): (() => void)
     }
   };
   void navigator.serviceWorker.getRegistration().then((registration) => {
-    if (!registration) {
+    if (!registration || registration.scope !== new URL("./", location.href).href) {
       return;
     }
     offer(registration, performance.now() < 5000);

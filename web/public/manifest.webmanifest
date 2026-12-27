@@ -3,7 +3,6 @@
   "short_name": "Chess Alive",
   "description": "Gioca a scacchi su una scacchiera vera, con la fotocamera e la realtà aumentata.",
   "lang": "it",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

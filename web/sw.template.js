@@ -1,11 +1,13 @@
 // Service worker: keeps the whole app on the phone, so it works without the PC and without internet.
-// The build (vite.config.ts, offlineApp) fills in the three constants and writes it to dist/sw.js.
+// The build (vite.config.ts, offlineApp) fills in the four constants and writes it to dist/sw.js.
 const VERSION = "__VERSION__";
 const FILES = __FILES__;
-const ENGINE = "chess-alive-engine-__ENGINE__";
+// The stable version and the beta (in ./beta/) share the browser's caches: each one only touches those with its name
+const STORE = "__STORE__";
+const ENGINE = `${STORE}-engine-__ENGINE__`;
 
 // The app's own files, replaced as a whole when a new version is published
-const APP = `chess-alive-app-${VERSION}`;
+const APP = `${STORE}-app-${VERSION}`;
 // ENGINE: the recogniser's model and runtime (about 33 MB), kept across versions. Only the runtime this phone uses is
 // stored, the first time it is loaded.
 const isEngine = (url) =>
@@ -27,7 +29,8 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       for (const name of await caches.keys()) {
-        if (name.startsWith("chess-alive-") && name !== APP && name !== ENGINE) {
+        const mine = name.startsWith(`${STORE}-app-`) || name.startsWith(`${STORE}-engine-`);
+        if (mine && name !== APP && name !== ENGINE) {
           await caches.delete(name);
         }
       }
@@ -35,6 +38,9 @@ self.addEventListener("activate", (event) => {
     })()
   );
 });
+
+// The beta's pages are also within the stable version's reach, until they have their own service worker
+const BETA = new URL("./beta/", self.registration.scope).href;
 
 const fromEngine = async (request) => {
   const cache = await caches.open(ENGINE);
@@ -54,7 +60,7 @@ const fromEngine = async (request) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== "GET") {
+  if (request.method !== "GET" || url.href.startsWith(BETA)) {
     return;
   }
   if (isEngine(url)) {

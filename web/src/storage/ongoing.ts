@@ -1,5 +1,6 @@
 // Games in progress (against the computer, or being recorded), saved after every move so they can be resumed later,
 // even if the phone closed the page. Lichess keeps its own games.
+import { STORE } from "../channel";
 import { type Color, positionAfter } from "../chess/rules";
 
 export interface OngoingGame {
@@ -17,7 +18,7 @@ export interface OngoingGame {
   updatedAt: string; // ISO
 }
 
-const KEY = "chess-alive:ongoing";
+const KEY = `${STORE}:ongoing`;
 const MAX_GAMES = 200;
 
 const isGame = (g: unknown): g is OngoingGame => {

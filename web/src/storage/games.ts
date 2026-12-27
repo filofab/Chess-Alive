@@ -1,5 +1,6 @@
 // The archive: finished games, and games put aside before the end (PGN), in the browser's localStorage.
 import { makePgn } from "@chesscam/recorder";
+import { STORE } from "../channel";
 import { type Color, uciToMovesText } from "../chess/rules";
 import { deleteOngoing, type OngoingGame, saveOngoing } from "./ongoing";
 
@@ -19,7 +20,7 @@ export interface SavedGame {
   resume?: OngoingGame;
 }
 
-const KEY = "chess-alive:games";
+const KEY = `${STORE}:games`;
 
 export const listGames = (): SavedGame[] => {
   try {

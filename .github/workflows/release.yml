@@ -1,0 +1,40 @@
+# A tag like v1.2.0 makes a release: the app is tested and built once, kept with its notes (from CHANGELOG.md), and then
+# published at the root of the site by pages.yml.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Check the version and take its notes
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "v$version" = "$GITHUB_REF_NAME"
+          awk -v title="## $version" '$0 == title { on = 1; next } /^## / { on = 0 } on' ../CHANGELOG.md > ../notes.md
+          grep -q '[^[:space:]]' ../notes.md
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: cd dist && zip -qr ../../chess-alive-web.zip .
+      - run: gh release create "$GITHUB_REF_NAME" ../chess-alive-web.zip --verify-tag --title "Chess Alive $APP_VERSION" --notes-file ../notes.md
+      - run: gh workflow run pages.yml --ref main

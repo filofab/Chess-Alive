@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FRIENDS_SCOPE, LichessClient, openLichessGame, PLAY_SCOPE, TOKEN_URL } from "../src/opponents/lichess";
+import { FRIENDS_SCOPE, LichessClient, openLichessGame, PLAY_SCOPE, receivedChallenge, TOKEN_URL } from "../src/opponents/lichess";
 
 describe("token permissions", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -67,6 +67,62 @@ describe("challenges", () => {
     });
     await new LichessClient("t").challengeByDays({ username: "anna", days: 3, color: "random" });
     expect(Object.fromEntries(new URLSearchParams(body))).toEqual({ rated: "false", days: "3", color: "random" });
+  });
+});
+
+describe("a challenge received", () => {
+  const event = (over: object = {}, compat?: object) => ({
+    type: "challenge",
+    challenge: {
+      id: "c1",
+      challenger: { id: "anna", name: "Anna", rating: 1500 },
+      destUser: { id: "me", name: "Me" },
+      variant: { key: "standard" },
+      rated: false,
+      speed: "rapid",
+      timeControl: { type: "clock", limit: 900, increment: 10, show: "15+10" },
+      color: "white",
+      ...over
+    },
+    ...(compat ? { compat } : {})
+  });
+
+  it("is told from the player's side", () => {
+    expect(receivedChallenge(event(), "me")).toEqual({
+      id: "c1",
+      from: "Anna (1500)",
+      rated: false,
+      color: "black",
+      pace: { limitSec: 900, incrementSec: 10 },
+      obstacle: null
+    });
+    const days = event({ color: "random", speed: "correspondence", timeControl: { type: "correspondence", daysPerTurn: 3 } });
+    expect(receivedChallenge(days, "me")).toMatchObject({ color: null, pace: { days: 3 } });
+    expect(receivedChallenge(event({ timeControl: { type: "unlimited" } }), "me")).toMatchObject({ pace: null });
+  });
+
+  it("isn't confused with those the player sends", () => {
+    expect(receivedChallenge(event({ challenger: { id: "me", name: "Me" } }), "me")).toBeNull();
+  });
+
+  it("says when it can't be played on a real board", () => {
+    expect(receivedChallenge(event({ variant: { key: "atomic" } }), "me")?.obstacle).toBe("variant");
+    expect(receivedChallenge(event({ speed: "bullet" }), "me")?.obstacle).toBe("speed"); // already waiting: no `compat`
+    expect(receivedChallenge(event({}, { board: false }), "me")?.obstacle).toBe("speed");
+    expect(receivedChallenge(event({ speed: "blitz" }, { board: true }), "me")?.obstacle).toBeNull();
+  });
+
+  it("is accepted or declined by its id", async () => {
+    const posts: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      posts.push(`${init.method} ${url} ${init.body ?? ""}`);
+      return new Response('{"ok":true}');
+    });
+    const client = new LichessClient("t");
+    await client.acceptChallenge("c1");
+    await client.declineChallenge("c2", "tooFast");
+    vi.unstubAllGlobals();
+    expect(posts).toEqual(["POST https://lichess.org/api/challenge/c1/accept ", "POST https://lichess.org/api/challenge/c2/decline reason=tooFast"]);
   });
 });
 

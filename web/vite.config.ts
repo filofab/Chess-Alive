@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,10 +75,17 @@ const debugSink = (): Plugin => ({
   }
 });
 
-/** Shown on the home screen: when this version was built (Italian time) and from which commit. */
+// Which version to build: the stable one, or the beta that lives next to it in ./beta/ (see src/channel.ts)
+const CHANNEL = process.env.APP_CHANNEL === "beta" ? "beta" : "stable";
+const STORE = CHANNEL === "beta" ? "chess-alive-beta" : "chess-alive";
+
+/** Shown on the home screen: the number of a release, otherwise when it was built (Italian time) and from which commit. */
 const buildName = (command: string): string => {
   if (command !== "build") {
     return "di sviluppo (PC)";
+  }
+  if (process.env.APP_VERSION) {
+    return process.env.APP_VERSION;
   }
   const date = new Date().toLocaleString("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" });
   const commit = process.env.GITHUB_SHA?.slice(0, 7);
@@ -115,6 +122,14 @@ const offlineRuntime = (): Plugin => ({
   }
 });
 
+// The beta has its own name and icon, so the two can sit side by side on the phone
+const betaLook = (outDir: string) => {
+  cpSync(new URL("./beta/", import.meta.url), outDir, { recursive: true });
+  const file = join(outDir, "manifest.webmanifest");
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  writeFileSync(file, JSON.stringify({ ...manifest, name: "Chess Alive beta", short_name: "Chess beta" }, null, 2));
+};
+
 // Writes dist/sw.js: the service worker with the list of the app's files (see sw.template.js)
 const offlineApp = (): Plugin => {
   let outDir = "";
@@ -124,7 +139,11 @@ const offlineApp = (): Plugin => {
     configResolved(config) {
       outDir = fileURLToPath(new URL(`${config.build.outDir}/`, import.meta.url));
     },
+    transformIndexHtml: (html) => (CHANNEL === "beta" ? html.replace("<title>Chess Alive</title>", "<title>Chess beta</title>") : html),
     closeBundle() {
+      if (CHANNEL === "beta") {
+        betaLook(outDir);
+      }
       const files = readdirSync(outDir, { recursive: true, withFileTypes: true })
         .filter((f) => f.isFile())
         .map((f) => join(f.parentPath, f.name).slice(outDir.length).replaceAll("\\", "/"))
@@ -139,6 +158,7 @@ const offlineApp = (): Plugin => {
       hash.update(template);
       const filled = template
         .replace("__VERSION__", hash.digest("hex").slice(0, 12))
+        .replace("__STORE__", STORE)
         .replace("__FILES__", JSON.stringify(files.map((f) => `./${f}`)))
         .replace("__ENGINE__", `${version("@chesscam/recorder")}-${version("@litertjs/core")}`);
       writeFileSync(join(outDir, "sw.js"), filled);
@@ -149,7 +169,7 @@ const offlineApp = (): Plugin => {
 // `--mode http` serves plain HTTP (fine on localhost); otherwise HTTPS with a self-signed certificate, which phones on
 // the LAN need for camera access.
 export default defineConfig(({ mode, command }) => ({
-  define: { __BUILD__: JSON.stringify(buildName(command)) },
+  define: { __BUILD__: JSON.stringify(buildName(command)), __CHANNEL__: JSON.stringify(CHANNEL) },
   // Relative addresses, so the built app works in any folder of any site
   base: command === "build" ? "./" : "/",
   plugins: [react(), ...(mode === "http" ? [] : [basicSsl()]), debugSink(), offlineRuntime(), offlineApp()],

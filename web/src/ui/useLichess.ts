@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Color } from "../chess/rules";
-import { LichessClient, LichessError, type LichessOngoing, type Pace } from "../opponents/lichess";
+import { type LichessChallenge, LichessClient, LichessError, type LichessOngoing, type Pace, receivedChallenge } from "../opponents/lichess";
 import { archiveFinished, listTracked } from "../storage/lichessGames";
 import type { GameSetup } from "./setup";
 
@@ -22,6 +22,9 @@ export function useLichess(token: string, onStart: (setup: GameSetup) => void) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [games, setGames] = useState<LichessOngoing[]>([]);
+  const [challenges, setChallenges] = useState<LichessChallenge[]>([]);
+  /** The received challenge being accepted or declined. */
+  const [answering, setAnswering] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<string | null>(null);
   /** Raised to connect again. */
   const [round, setRound] = useState(0);
@@ -30,6 +33,8 @@ export function useLichess(token: string, onStart: (setup: GameSetup) => void) {
   const waitRef = useRef<Wait | null>(null);
   const onStartRef = useRef(onStart);
   onStartRef.current = onStart;
+
+  const dropChallenge = (id: string) => setChallenges((list) => list.filter((c) => c.id !== id));
 
   const begin = useCallback(
     (gameId: string) => {
@@ -57,6 +62,7 @@ export function useLichess(token: string, onStart: (setup: GameSetup) => void) {
     setError(null);
     setNotice(null);
     setGames([]);
+    setChallenges([]);
     meRef.current = null;
     gamesRef.current = [];
     return cancel; // leaving the home screen gives up waiting
@@ -87,6 +93,7 @@ export function useLichess(token: string, onStart: (setup: GameSetup) => void) {
       await refresh();
       if (abort.signal.aborted) return;
       setError(null);
+      setChallenges([]); // Lichess sends again those still open
       await client.streamEvents((e) => {
         const game = e.game as Record<string, unknown> | undefined;
         const id = String(game?.gameId ?? game?.id);
@@ -98,9 +105,17 @@ export function useLichess(token: string, onStart: (setup: GameSetup) => void) {
           else void refresh().catch(() => undefined);
         } else if (e.type === "gameFinish") {
           void refresh().catch(() => undefined);
-        } else if (e.type === "challengeDeclined") {
-          const friend = ((e.challenge as Record<string, unknown>)?.destUser as Record<string, unknown>)?.name;
-          setNotice(`${friend ?? "Il tuo avversario"} ha rifiutato la sfida.`);
+        } else if (e.type === "challenge") {
+          const received = receivedChallenge(e, account.id);
+          if (received) setChallenges((list) => [...list.filter((c) => c.id !== received.id), received]);
+        } else if (e.type === "challengeCanceled" || e.type === "challengeDeclined") {
+          const received = receivedChallenge(e, account.id);
+          if (received) {
+            dropChallenge(received.id);
+          } else if (e.type === "challengeDeclined") {
+            const friend = ((e.challenge as Record<string, unknown>)?.destUser as Record<string, unknown>)?.name;
+            setNotice(`${friend ?? "Il tuo avversario"} ha rifiutato la sfida.`);
+          }
         }
       }, abort.signal);
     };
@@ -177,8 +192,30 @@ export function useLichess(token: string, onStart: (setup: GameSetup) => void) {
     client.seek({ minutes, increment, rated: false }, wait.abort.signal).catch((e: Error) => giveUp(wait, explain(e)));
   };
 
+  /** Accepts or declines a received challenge. Accepting opens the game. */
+  const answer = (challenge: LichessChallenge, accept: boolean) => {
+    if (!client || answering) return;
+    setAnswering(challenge.id);
+    setError(null);
+    const reason = challenge.obstacle === "variant" ? "variant" : challenge.obstacle === "speed" ? "tooFast" : "generic";
+    (accept ? client.acceptChallenge(challenge.id) : client.declineChallenge(challenge.id, reason))
+      .then(() => {
+        dropChallenge(challenge.id);
+        if (accept) begin(challenge.id);
+      })
+      .catch((e: Error) => {
+        if (e instanceof LichessError && e.status === 404) {
+          dropChallenge(challenge.id);
+          if (accept) setNotice(`La sfida di ${challenge.from} non c'è più: è scaduta o è stata ritirata.`);
+        } else {
+          setError(explain(e));
+        }
+      })
+      .finally(() => setAnswering(null));
+  };
+
   const resume = (gameId: string) => begin(gameId);
   const nameOf = (gameId: string) => listTracked().find((g) => g.id === gameId)?.name;
 
-  return { client, me, error, notice, games, waiting, cancel, playAi, challenge, seek, resume, nameOf };
+  return { client, me, error, notice, games, challenges, answering, answer, waiting, cancel, playAi, challenge, seek, resume, nameOf };
 }

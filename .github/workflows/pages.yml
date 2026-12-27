@@ -1,5 +1,4 @@
-# Tests everything and publishes the iPhone app (web/dist) on GitHub Pages.
-# Needs Settings -> Pages -> Source: "GitHub Actions" once; until then only the tests and the build run.
+# Tests everything and publishes the site: at its root the latest release, in beta/ what is on main.
 name: App
 
 on:
@@ -27,10 +26,29 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          APP_CHANNEL: beta
+      - name: Put the site together
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv dist ../beta
+          releases=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq 'map(select((.draft or .prerelease) | not)) | length')
+          if [ "$releases" -gt 0 ]; then
+            # The very files that were released, not a new build of them
+            gh release download -R "$GITHUB_REPOSITORY" --pattern chess-alive-web.zip --output ../stable.zip
+            unzip -q ../stable.zip -d ../site
+          else
+            npm run build
+            mv dist ../site
+          fi
+          test -s ../site/index.html
+          mv ../beta ../site/beta
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
-          path: web/dist
+          path: site
 
   hub:
     runs-on: ubuntu-latest

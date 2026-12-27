@@ -101,6 +101,7 @@ export function FriendPicker({ client, onChallenge }: { client: LichessClient; o
           rifarlo.
         </p>
       )}
+      <p className="hint">Le sfide che ricevi compaiono in cima a questa schermata, mentre l'app è aperta.</p>
       {problem === "network" && <p className="hint">Non riesco a caricare i tuoi amici.</p>}
     </div>
   );

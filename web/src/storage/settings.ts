@@ -1,4 +1,5 @@
 import type { BoardCorners } from "../ar/homography";
+import { STORE } from "../channel";
 import type { CameraChoice } from "../vision/cameras";
 
 export interface Settings {
@@ -23,7 +24,7 @@ export interface Settings {
   privacySeen: boolean;
 }
 
-const KEY = "chess-alive:settings";
+const KEY = `${STORE}:settings`;
 
 export const DEFAULT_SETTINGS: Settings = {
   lichessToken: "",

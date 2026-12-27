@@ -526,6 +526,22 @@ a {
   gap: 0.5rem;
 }
 
+.challenges {
+  border: 1px solid var(--accent);
+}
+.challenge {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.challenge + .challenge {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+.challenge .buttons {
+  margin-top: 0.3rem;
+}
+
 .friends {
   display: flex;
   flex-direction: column;
@@ -619,6 +635,14 @@ a {
 }
 .card > .title h2 {
   margin: 0;
+}
+.beta {
+  padding: 0.1em 0.5em;
+  border-radius: 999px;
+  background: #ffb020;
+  color: #111;
+  font-size: 0.5em;
+  vertical-align: middle;
 }
 .help-button {
   flex: 0 0 auto;

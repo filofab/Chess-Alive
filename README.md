@@ -1,115 +1,65 @@
 # Chess Alive
 
-Gioca a scacchi su una scacchiera vera con la fotocamera del telefono. L'app:
-- riconosce le tue mosse;
-- mostra le mosse dell'avversario in realtà aumentata sulla scacchiera vera e le legge a voce;
-- controlla che tu le abbia eseguite correttamente;
-- registra la partita.
+Gioca a scacchi su una scacchiera vera, contro il computer o a distanza. La fotocamera del telefono riconosce le tue mosse; quelle dell'avversario le vedi in realtà aumentata sulla scacchiera e le senti a voce. I pezzi li muovi sempre tu.
 
-Avversari: Stockfish (sul telefono, anche offline), Lichess (un amico, un avversario a caso o il computer di Lichess), oppure solo registrazione di una partita tra due persone.
+**[Apri Chess Alive](https://filofab.github.io/Chess-Alive/)** · [Novità](CHANGELOG.md)
 
-## Usarla sull'iPhone senza PC
+## Che cosa serve
 
-L'app gira tutta sul telefono: riconoscimento, Stockfish, voce e partite salvate.
+- Un iPhone (l'app è pensata e provata con Safari).
+- Una scacchiera con i pezzi classici.
+- Un supporto che tenga fermo il telefono, di lato o dalla tua parte, un po' in alto e inclinato.
 
-1. A ogni push su `main`, GitHub esegue i test e pubblica l'app su **https://filofab.github.io/Chess-Alive/** (`.github/workflows/pages.yml`). La prima volta va attivato in *Settings → Pages → Source: GitHub Actions*.
-2. In alternativa: `cd web`, `npm install`, `npm run build`, e poi la cartella `web/dist` (circa 48 MB) su un sito statico HTTPS qualsiasi. HTTPS è obbligatorio per la fotocamera.
-3. Sull'iPhone apri l'indirizzo in Safari, poi *Condividi → Aggiungi alla schermata Home*, e apri l'app dall'icona.
-4. Aspetta che in fondo alla schermata compaia **Pronta ✓** (circa 35 MB, solo la prima volta). Da lì funziona anche senza internet; serve solo per Lichess.
+## Per iniziare
 
-Le partite salvate restano su quel telefono, e quelle di Safari sono separate da quelle dell'app installata. Le versioni nuove si installano da sole: valgono dopo aver chiuso e riaperto l'app.
+1. Apri il link qui sopra in Safari, poi *Condividi → Aggiungi alla schermata Home*, e avvia l'app dall'icona. Fallo prima di giocare: le partite salvate in Safari non passano all'app installata.
+2. Lasciala aperta finché compare **Pronta ✓** (circa 35 MB, solo la prima volta). Da lì funziona anche senza internet, che serve solo per Lichess.
+3. Metti la scacchiera con una casa **chiara** nell'angolo in basso a destra del Bianco. Se è girata di 90° l'app lo segnala, perché leggerebbe i pezzi una casa più in là.
+4. Scegli la partita e inquadra i 4 angoli della scacchiera. Quando la griglia combacia e non ci sono case rosse, tocca *Inizia la partita*.
 
-## Usarla sull'iPhone dal PC (sviluppo)
+## Durante la partita
 
-1. Sul PC (stessa rete Wi-Fi dell'iPhone):
+- **Mossa dell'avversario:** una freccia verde sulla scacchiera. Una X rossa segna il pezzo da togliere, una freccia blu la torre nell'arrocco. La esegui a mano e l'app si accorge da sola quando è fatta.
+- **Case rosse:** qualcosa non corrisponde. L'app dice che cosa vede e che cosa si aspetta; se è la fotocamera a sbagliare, tocca *Elimina errori*.
+- **Mossa non riconosciuta:** con *Inserisci mossa a mano* tocchi le case direttamente sull'immagine.
+- **Fotocamera:** la scegli mentre prepari i pezzi, oppure in *Fotocamera e allineamento AR*.
+- **Mosse passate:** con le frecce sotto la scacchiera virtuale, o toccando una mossa nell'elenco.
 
-   ```
-   cd web
-   npm install
-   npm run dev
-   ```
+## Riprendere, rinominare, archiviare
 
-2. Sull'iPhone apri in Safari l'indirizzo **Network** che compare, ad esempio `https://<IP del PC>:5173`. Il certificato è self-signed: tocca *Mostra dettagli → visita questo sito web* e consenti la fotocamera.
-3. Orienta la scacchiera: il Bianco deve avere una casa **chiara** nell'angolo in basso a destra. Se è girata di 90° i pezzi vengono letti una casa più in là (l'app lo segnala).
-4. Metti il telefono su un supporto, di lato o dalla tua parte, in alto e inclinato, con i 4 angoli della scacchiera inquadrati.
-5. Scegli la partita e disponi i pezzi: la griglia sullo schermo deve combaciare con la scacchiera, senza case rosse. Poi tocca *Inizia la partita*.
+Ogni partita si salva da sola a ogni mossa. In *Partite in corso* la riprendi, le dai un nome o la metti nell'archivio, da cui puoi sempre riprenderla. Le partite finite vanno nell'archivio da sole.
 
-### Durante la partita
-- La mossa dell'avversario appare come una freccia verde sulla scacchiera.
-- Il pezzo da togliere è segnato con una X rossa; nell'arrocco c'è una freccia blu per la torre.
-- La esegui a mano e l'app si accorge da sola quando è fatta.
-- Se qualcosa sulla scacchiera resta sbagliato, le case diventano rosse. Se invece sbaglia la fotocamera, *Elimina errori* esclude quelle case finché una mossa non le tocca.
-- La fotocamera da usare si sceglie mentre prepari i pezzi, o durante la partita in *Fotocamera e allineamento AR*. L'app la ricorda.
-- Con le frecce sotto la scacchiera virtuale, o toccando una mossa nell'elenco, rivedi le posizioni passate.
-- La partita si salva a ogni mossa: la riprendi da *Partite in corso* nella schermata iniziale, dove puoi anche rinominarla o archiviarla (dall'archivio si riprende).
-- Se il riconoscimento perde una mossa, con *Inserisci mossa a mano* tocchi le case direttamente sull'immagine.
+## Giocare su Lichess
 
-### Lichess
-- Crea un token personale con le spunte «Disputa partite a tavolino tramite API» (`board:play`, indispensabile) e «Leggi i giocatori seguiti» (`follow:read`, solo per l'elenco degli amici): il link in *Impostazioni* le attiva già. Il pulsante *?* accanto a Lichess spiega i passaggi.
-- *Senza fretta* (da 1 a 14 giorni per mossa) si può uscire e riprendere quando si vuole; *Con orologio* il tempo corre anche fuori dall'app.
-- Le partite finite mentre l'app è chiusa vanno in archivio alla prima apertura.
-- Cercare un avversario a caso richiede cadenze rapid o più lente (es. 15+10); le sfide dirette e il computer di Lichess accettano anche il blitz.
+Serve un account gratuito su [lichess.org](https://lichess.org) e un token, cioè un codice che permette all'app di giocare per te. Il pulsante **?** accanto a Lichess spiega come crearlo e quali spunte servono.
+
+- **Senza fretta** (da 1 a 14 giorni per mossa): esci e riprendi quando vuoi.
+- **Con orologio:** il tempo corre anche se esci dall'app. Per trovare un avversario a caso serve almeno una cadenza rapid, ad esempio 15+10.
+- **Sfide ricevute:** compaiono in cima alla schermata iniziale mentre l'app è aperta.
 - Contro persone l'app non mostra mai aiuti del motore.
 
-## Hub sul PC (per gli occhiali XREAL)
+## I tuoi dati
 
-Il hub riceve lo stato della partita dall'iPhone e lo inoltra ai display: il pannello negli occhiali e, più avanti, l'app Unity. Serve anche la web app, così l'iPhone ha pagina e WebSocket sulla stessa origine.
+Partite, impostazioni e token restano sul tuo telefono, e le immagini della fotocamera vengono analizzate lì senza essere inviate né salvate. Non c'è una copia di riserva: le partite dell'archivio si possono conservare con *Condividi PGN*.
 
-```
-cd hub
-npm install
-npm run start:full   # compila la web app e avvia il hub
-npm start            # solo il hub (usa l'ultima build di web/dist)
-npm test
-```
+## Versione stabile e beta
 
-- `https://<PC>:8443` serve la web app, con `wss://<PC>:8443/ws` per l'iPhone.
-- `ws://<PC>:8080/ws` è per i client senza HTTPS (Unity); `http://localhost:8080/status` mostra chi è collegato.
-- Il certificato è self-signed e si rigenera da solo se cambiano gli indirizzi del PC. La prima volta, sul telefono, accetta l'avviso.
-- In sviluppo (`npm run dev` in `web`), Vite inoltra `/ws` al hub sulla porta 8080: tieni acceso anche il hub.
-- Il protocollo per i client è descritto in [shared/protocol.md](shared/protocol.md).
+- **[Stabile](https://filofab.github.io/Chess-Alive/):** quella da usare per giocare. Cambia solo quando esce una nuova versione.
+- **[Beta](https://filofab.github.io/Chess-Alive/beta/):** le novità in anteprima, che possono avere difetti. Ha un'icona diversa, e partite e impostazioni separate.
 
-## Sviluppo
+La versione in uso è scritta in fondo alla schermata iniziale. Gli aggiornamenti arrivano da soli: tocca *Aggiorna adesso* quando compare, oppure chiudi e riapri l'app.
 
-```
-cd web
-npm test          # test (regole, omografia AR, ciclo di gioco, lettura della scacchiera)
-npm run dev:http  # HTTP semplice su http://localhost:5174 (la fotocamera funziona su localhost)
-npm run build
-```
+## In arrivo
 
-- In *Impostazioni → File video* puoi provare l'app con un video registrato al posto della fotocamera.
-- Senza fotocamera l'app ripiega sull'inserimento delle mosse dal diagramma 2D.
+1. Un pannello con la partita, sospeso accanto alla scacchiera, negli occhiali XREAL One Pro.
+2. Le mosse dell'avversario ancorate alla scacchiera vera, viste negli occhiali.
+3. L'allineamento automatico con la fotocamera degli occhiali (XREAL Eye).
+4. In futuro, una scacchiera che muove i pezzi da sola.
 
-### Struttura
+## Crediti e licenze
 
-```
-web/src/
-  chess/rules.ts        mosse, case, SAN/UCI (sulle regole di @chesscam/recorder)
-  game/session.ts       il ciclo di gioco (logica pura, testata): tua mossa -> avversario -> esecuzione a mano
-  game/notation.ts      mosse in italiano, per lo schermo e la voce
-  vision/vision.ts      fotocamera + riconoscitore ChessCam (play mode), angoli della scacchiera per la AR
-  vision/boardRead.ts   probabilità per casa -> scacchiera, differenze rispetto alla posizione attesa
-  ar/homography.ts      corrispondenza piano della scacchiera <-> immagine
-  ar/overlay.ts         disegno AR (frecce, evidenziazioni, catture, arrocco, case sbagliate)
-  vision/cameras.ts     elenco, nomi e apertura delle fotocamere del telefono
-  vision/boardColours.ts  controlla che la scacchiera non sia girata di 90°
-  storage/              impostazioni, archivio, partite in corso (localStorage)
-  offline.ts            prepara l'uso senza internet (service worker: sw.template.js, generato da vite.config.ts)
-  opponents/            Stockfish (worker WASM) e Lichess Board API
-  io/                   voce, e MoveOutput: dove si annunciano le mosse (in futuro: hub XREAL, scacchiera robotica)
-  ui/                   schermate
-```
+- Riconoscimento delle mosse: [@chesscam/recorder](https://github.com/Pbatch/ChessCamRecorder) e il modello `chesscam-mobilenetv4` (MIT).
+- [Stockfish](https://github.com/nmrugg/stockfish.js) (GPL-3.0), distribuito senza modifiche con la sua licenza.
+- [LiteRT.js](https://github.com/google-ai-edge/LiteRT) di Google (Apache-2.0).
 
-### Crediti e licenze
-
-- Riconoscimento delle mosse: [@chesscam/recorder](https://github.com/Pbatch/ChessCamRecorder) (MIT) e il suo modello `chesscam-mobilenetv4` (MIT), scaricato da Hugging Face al primo uso.
-- [Stockfish](https://github.com/nmrugg/stockfish.js) (GPL-3.0): se un giorno distribuirai l'app, il suo codice sorgente dovrà essere disponibile secondo la GPL.
-
-## Tappe
-
-1. **Solo iPhone** — questa cartella. Fatto: riconoscimento, AR sul telefono, Stockfish, Lichess, voce, archivio, partite da riprendere, uso senza PC.
-2. **Occhiali XREAL, pannello fluttuante** — un hub Node sul PC inoltra lo stato della partita (fatto: `hub/`, relay su `/ws`). Una pagina `/panel` (sfondo nero, trasparente negli occhiali) gira sul Galaxy S22 o sul PC collegati agli XREAL One Pro.
-3. **XREAL, AR ancorata sulla scacchiera vera** — app Unity con XREAL SDK 3.x sul S22 + XREAL Eye (6DoF). Prima si verifica che il S22 funzioni (non è nella lista dei telefoni testati), poi si allinea la scacchiera a mano.
-4. **Allineamento automatico** con la camera XREAL Eye e marker ArUco.
-5. In futuro: scacchiera che muove i pezzi con i magneti (tramite `MoveOutput`, via Wi-Fi).
+Il codice è descritto in [docs/codice.md](docs/codice.md).
