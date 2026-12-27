@@ -30,7 +30,8 @@ web/src/
   ar/                     corrispondenza scacchiera <-> immagine e disegno AR
   opponents/              Stockfish (worker WASM) e Lichess Board API
   storage/                impostazioni, partite in corso, archivio (localStorage)
-  io/                     voce, e MoveOutput: dove si annunciano le mosse
+  io/                     voce, invio agli occhiali (glasses.ts), e MoveOutput: dove si annunciano le mosse
+  panel/                  il pannello per gli occhiali: una pagina a sé (panel.html), solo nella beta
   channel.ts              versione stabile o beta: ognuna ha nomi propri per ciò che salva
   offline.ts              uso senza internet (service worker: sw.template.js, completato da vite.config.ts)
   ui/                     schermate
@@ -38,15 +39,16 @@ web/src/
 
 ## Hub (`hub/`)
 
-Riceve lo stato della partita dal telefono e lo inoltra ai display.
+Riceve lo stato della partita dal telefono e lo inoltra ai display. Su Windows si avvia con `Occhiali XREAL.cmd`, che apre anche la pagina con i codici QR.
 
 ```
 npm install
 npm test
-npm run start:full   # compila l'app e avvia il hub
+npm run start:full   # compila l'app (beta) e avvia il hub
 npm start            # solo il hub, con l'ultima app compilata
 ```
 
-- `https://<PC>:8443` serve l'app, con `wss://<PC>:8443/ws` per il telefono (certificato self-signed).
+- `http://localhost:8080/collega` mostra i codici QR per i telefoni e chi è collegato.
+- `https://<PC>:8443` serve l'app per l'iPhone, `https://<PC>:8443/panel` il pannello (certificato self-signed).
 - `ws://<PC>:8080/ws` è per i client senza HTTPS; `http://localhost:8080/status` mostra chi è collegato.
-- Con `npm run dev` in `web/`, `/ws` viene inoltrato al hub sulla porta 8080.
+- Con `npm run dev` in `web/`, `/ws`, `/source` e `/status` vengono inoltrati al hub sulla porta 8080.

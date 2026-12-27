@@ -2,6 +2,7 @@
 // Transport-agnostic: give it each accepted WebSocket with `accept`.
 import type { IncomingMessage } from "node:http";
 import type { WebSocket } from "ws";
+import type { GameSnapshot } from "../../shared/game.ts";
 import {
   type ClientRole,
   CLIENT_ROLES,
@@ -12,7 +13,10 @@ import {
   type PeerCounts,
   PROTOCOL_VERSION,
   parseClientMessage,
-  type RelayedStateMessage
+  type RelayedStateMessage,
+  SOURCE_TIMEOUT_MS,
+  type SourceMessage,
+  type SourceReply
 } from "../../shared/protocol.ts";
 
 interface Client {
@@ -26,9 +30,18 @@ interface Client {
   helloTimer: NodeJS.Timeout | null;
 }
 
+/** A source that posts its messages instead of keeping a WebSocket open. */
+interface PostingSource {
+  room: Room;
+  name: string;
+  timer: NodeJS.Timeout;
+}
+
 interface Room {
   name: string;
   clients: Set<Client>;
+  /** Ids of the posting sources. */
+  posting: Set<string>;
   last: RelayedStateMessage | null;
   seq: number;
 }
@@ -38,6 +51,8 @@ export interface RelayOptions {
   helloTimeoutMs?: number;
   /** How often dead connections are looked for (ping/pong). */
   heartbeatMs?: number;
+  /** How long a source that posts may stay silent. */
+  sourceTimeoutMs?: number;
   log?: (line: string) => void;
 }
 
@@ -49,6 +64,8 @@ export interface RelayStatus {
 export class Relay {
   readonly #rooms = new Map<string, Room>();
   readonly #clients = new Set<Client>();
+  readonly #posting = new Map<string, PostingSource>();
+  readonly #sourceTimeoutMs: number;
   readonly #helloTimeoutMs: number;
   readonly #log: (line: string) => void;
   readonly #heartbeat: NodeJS.Timeout;
@@ -56,6 +73,7 @@ export class Relay {
 
   constructor(options: RelayOptions = {}) {
     this.#helloTimeoutMs = options.helloTimeoutMs ?? 10_000;
+    this.#sourceTimeoutMs = options.sourceTimeoutMs ?? SOURCE_TIMEOUT_MS;
     this.#log = options.log ?? ((line) => console.log(line));
     this.#heartbeat = setInterval(() => this.#sweep(), options.heartbeatMs ?? 15_000);
     this.#heartbeat.unref();
@@ -107,6 +125,30 @@ export class Relay {
     }, this.#helloTimeoutMs);
   }
 
+  /** Takes a message posted by a source. The sender counts as connected until it stays silent for too long. */
+  post(id: string, roomName: string, name: string, address: string, msg: SourceMessage): SourceReply {
+    const known = this.#posting.get(id);
+    if (known && known.room.name !== roomName) {
+      this.#forget(id);
+    }
+    const room = this.#room(roomName);
+    const source = this.#posting.get(id);
+    if (source) {
+      source.timer.refresh();
+    } else {
+      const timer = setTimeout(() => this.#forget(id), this.#sourceTimeoutMs);
+      timer.unref();
+      this.#posting.set(id, { room, name: name || "source", timer });
+      room.posting.add(id);
+      this.#log(`[hub] + ${name || "source"} (source) da ${address} nella stanza "${room.name}" ${this.#describe(room)}`);
+      this.#broadcastPeers(room);
+    }
+    if (msg.type !== "ping") {
+      this.#publish(room, msg.type === "state" ? msg.snapshot : null, null);
+    }
+    return { peers: this.#peers(room), hasState: room.last !== null };
+  }
+
   status(): RelayStatus {
     return {
       clients: this.#clients.size,
@@ -123,6 +165,9 @@ export class Relay {
 
   close(): void {
     clearInterval(this.#heartbeat);
+    for (const s of this.#posting.values()) {
+      clearTimeout(s.timer);
+    }
     for (const c of this.#clients) {
       c.ws.close(1001, "hub closing");
     }
@@ -152,19 +197,50 @@ export class Relay {
       this.#send(client, room.last ?? { type: "noState" });
       return;
     }
-    // state
+    // state, idle
     if (client.role !== "source") {
       this.#send(client, { type: "error", message: "only the source can send state" });
       return;
     }
-    room.seq++;
-    room.last = { type: "state", snapshot: msg.snapshot, seq: room.seq, at: Date.now() };
-    const text = JSON.stringify(room.last);
+    this.#publish(room, msg.type === "state" ? msg.snapshot : null, client);
+  }
+
+  /** Passes the game (null: none any more) to everyone in the room but the sender. */
+  #publish(room: Room, snapshot: GameSnapshot | null, sender: Client | null): void {
+    if (snapshot) {
+      room.seq++;
+      room.last = { type: "state", snapshot, seq: room.seq, at: Date.now() };
+    } else {
+      room.last = null;
+    }
+    const text = JSON.stringify(room.last ?? ({ type: "noState" } satisfies HubMessage));
     for (const other of room.clients) {
-      if (other !== client && other.ws.readyState === other.ws.OPEN) {
+      if (other !== sender && other.ws.readyState === other.ws.OPEN) {
         other.ws.send(text);
       }
     }
+  }
+
+  #room(name: string): Room {
+    let room = this.#rooms.get(name);
+    if (!room) {
+      room = { name, clients: new Set(), posting: new Set(), last: null, seq: 0 };
+      this.#rooms.set(name, room);
+    }
+    return room;
+  }
+
+  /** A posting source went silent. */
+  #forget(id: string): void {
+    const source = this.#posting.get(id);
+    if (!source) {
+      return;
+    }
+    clearTimeout(source.timer);
+    this.#posting.delete(id);
+    source.room.posting.delete(id);
+    this.#log(`[hub] - ${source.name} (source) dalla stanza "${source.room.name}" ${this.#describe(source.room)}`);
+    this.#broadcastPeers(source.room);
   }
 
   #join(client: Client, role: ClientRole, roomName: string, name: string): void {
@@ -175,11 +251,7 @@ export class Relay {
     if (client.room) {
       this.#leave(client);
     }
-    let room = this.#rooms.get(roomName);
-    if (!room) {
-      room = { name: roomName, clients: new Set(), last: null, seq: 0 };
-      this.#rooms.set(roomName, room);
-    }
+    const room = this.#room(roomName);
     client.role = role;
     client.room = room;
     client.name = name || role;
@@ -236,6 +308,7 @@ export class Relay {
 
   #peers(room: Room): PeerCounts {
     const peers = emptyPeers();
+    peers.source = room.posting.size;
     for (const c of room.clients) {
       if (c.role) {
         peers[c.role]++;

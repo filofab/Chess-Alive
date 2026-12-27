@@ -33,7 +33,7 @@ const MISSING_BUILD = `<!doctype html><meta charset="utf-8"><title>Chess Alive h
 <p>La web app non è ancora compilata: esegui <code>npm run build</code> nella cartella <code>web</code>,
 oppure avvia il hub con <code>npm run start:full</code>.</p></body>`;
 
-/** Returns a request handler for files under `root`; unknown paths without an extension get index.html (SPA). */
+/** Returns a request handler for files under `root`. "/panel" gets panel.html; other paths without an extension, index.html. */
 export const staticHandler = (root: string) => {
   const base = resolve(root);
   const hasBuild = () => existsSync(join(base, "index.html"));
@@ -64,7 +64,8 @@ export const staticHandler = (root: string) => {
         res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found");
         return;
       }
-      file = join(base, "index.html");
+      const page = `${file}.html`;
+      file = file !== base && existsSync(page) ? page : join(base, "index.html");
     }
     const ext = extname(file).toLowerCase();
     const immutable = file.includes(`${sep}assets${sep}`);

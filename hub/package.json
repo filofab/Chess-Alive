@@ -9,11 +9,12 @@
   },
   "scripts": {
     "start": "node src/main.ts",
-    "start:full": "npm --prefix ../web run build && node src/main.ts",
+    "start:full": "npm --prefix ../web run build:beta && node src/main.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "qrcode-generator": "^2.0.4",
     "selfsigned": "^5.5.0",
     "ws": "^8.23.4"
   },

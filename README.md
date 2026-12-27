@@ -53,7 +53,7 @@ La versione in uso è scritta in fondo alla schermata iniziale. Gli aggiornament
 
 ## In arrivo
 
-1. Un pannello con la partita, sospeso accanto alla scacchiera, negli occhiali XREAL One Pro.
+1. Un pannello con la partita, sospeso accanto alla scacchiera, negli occhiali XREAL One Pro. È già in prova nella beta.
 2. Le mosse dell'avversario ancorate alla scacchiera vera, viste negli occhiali.
 3. L'allineamento automatico con la fotocamera degli occhiali (XREAL Eye).
 4. In futuro, una scacchiera che muove i pezzi da sola.

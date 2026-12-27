@@ -6,6 +6,7 @@ import { isInstalled, type OfflineState, prepareOffline, watchUpdates } from "..
 import type { Settings } from "../storage/settings";
 import { ChallengesSection } from "./ChallengesSection";
 import { ColorPicker } from "./ColorPicker";
+import { GlassesSection, useGlasses } from "./GlassesSection";
 import { LichessSection } from "./LichessSection";
 import { OngoingSection } from "./OngoingSection";
 import { PrivacyHelp } from "./PrivacyHelp";
@@ -54,6 +55,7 @@ function OfflineSection() {
 
 export function Home({ settings, setSettings, onStart, onArchive, onSettings }: Props) {
   const set = (patch: Partial<Settings>) => setSettings({ ...settings, ...patch });
+  const onHub = useGlasses().hub; // served by the PC: nothing to prepare for use without it
   const lichess = useLichess(settings.lichessToken, onStart);
   const [help, setHelp] = useState(!settings.privacySeen);
   const closeHelp = () => {
@@ -115,7 +117,8 @@ export function Home({ settings, setSettings, onStart, onArchive, onSettings }: 
         <button onClick={() => onStart({ kind: "record" })}>Registra una partita</button>
       </section>
 
-      <OfflineSection />
+      <GlassesSection />
+      {!onHub && <OfflineSection />}
 
       <nav className="row">
         <button onClick={onArchive}>Archivio partite</button>

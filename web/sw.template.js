@@ -73,7 +73,9 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(APP);
-      const saved = await cache.match(request.mode === "navigate" ? "./index.html" : request.url, { ignoreSearch: true });
+      // The app is one page; other addresses within reach (the glasses' panel, the hub's pages) are what they are
+      const home = request.mode === "navigate" && url.origin + url.pathname === self.registration.scope;
+      const saved = await cache.match(home ? "./index.html" : request.url, { ignoreSearch: true });
       return saved ?? fetch(request);
     })()
   );

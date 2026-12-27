@@ -6,8 +6,9 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { WebSocket } from "ws";
 import type { GameSnapshot } from "../../shared/game.ts";
-import type { HubMessage } from "../../shared/protocol.ts";
+import type { HubMessage, SourceReply } from "../../shared/protocol.ts";
 import { loadOrCreateCert } from "../src/cert.ts";
+import { phoneAddresses } from "../src/connect.ts";
 import { type Hub, startHub } from "../src/server.ts";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -111,8 +112,9 @@ const join_ = async (role: string, room?: string, url = ws) => {
 before(async () => {
   staticDir = mkdtempSync(join(tmpdir(), "chess-alive-static-"));
   writeFileSync(join(staticDir, "index.html"), "<!doctype html><title>Chess Alive</title>");
+  writeFileSync(join(staticDir, "panel.html"), "<!doctype html><title>Pannello</title>");
   const cert = await loadOrCreateCert(mkdtempSync(join(tmpdir(), "chess-alive-cert-")));
-  hub = await startHub({ httpPort: 0, httpsPort: 0, cert, staticDir, host: "127.0.0.1", helloTimeoutMs: 300, log: quiet });
+  hub = await startHub({ httpPort: 0, httpsPort: 0, cert, staticDir, host: "127.0.0.1", helloTimeoutMs: 300, sourceTimeoutMs: 250, log: quiet });
   ws = `ws://127.0.0.1:${hub.httpPort}/ws`;
   wss = `wss://127.0.0.1:${hub.httpsPort}/ws`;
 });
@@ -225,6 +227,72 @@ describe("relay", () => {
   });
 });
 
+describe("a source that posts (iPhone)", () => {
+  const post = async (body: unknown, room: string, type = "application/json") => {
+    const res = await fetch(`http://127.0.0.1:${hub.httpPort}/source?id=phone1&room=${room}&name=iPhone`, {
+      method: "POST",
+      headers: { "Content-Type": type },
+      body: JSON.stringify(body)
+    });
+    return { status: res.status, body: (await res.json()) as SourceReply };
+  };
+
+  it("reaches the displays like any other, and learns who is watching", async () => {
+    const panel = await join_("panel", "p1");
+    await panel.next("noState");
+    await panel.next("peers");
+    const first = await post({ type: "ping" }, "p1");
+    assert.deepEqual(first.body, { peers: { source: 1, panel: 1, ar: 0 }, hasState: false });
+    assert.equal((await panel.next("peers")).peers.source, 1);
+    assert.equal((await post({ type: "state", snapshot: snapshot(["e2e4"]) }, "p1")).body.hasState, true);
+    assert.deepEqual((await panel.next("state")).snapshot.moves, ["e2e4"]);
+    assert.equal((await post({ type: "idle" }, "p1")).body.hasState, false); // left the game
+    await panel.next("noState");
+    panel.close();
+  });
+
+  it("counts as gone after a silence, and back at the next message", async () => {
+    const panel = await join_("panel", "p2");
+    await panel.next("peers");
+    await post({ type: "state", snapshot: snapshot(["e2e4"]) }, "p2");
+    assert.equal((await panel.next("peers")).peers.source, 1);
+    await new Promise((r) => setTimeout(r, 150));
+    await post({ type: "ping" }, "p2"); // still here
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(hub.relay.status().rooms.find((r) => r.name === "p2")?.peers.source, 1);
+    assert.equal((await panel.next("peers")).peers.source, 0);
+    assert.equal((await post({ type: "ping" }, "p2")).body.hasState, true); // the game is still known
+    assert.equal((await panel.next("peers")).peers.source, 1);
+    panel.close();
+  });
+
+  it("refuses what isn't its own JSON", async () => {
+    assert.equal((await post({ type: "ping" }, "p3", "text/plain")).status, 405); // what another site could send
+    assert.equal((await post({ type: "hello", role: "panel" }, "p3")).status, 400);
+    assert.equal((await post({ type: "state", snapshot: {} }, "p3")).status, 400);
+    assert.equal((await fetch(`http://127.0.0.1:${hub.httpPort}/source`)).status, 405);
+  });
+});
+
+describe("connecting the phones", () => {
+  it("prefers the address a phone can reach", () => {
+    const nets = [
+      { name: "vEthernet (WSL)", address: "172.20.0.1" },
+      { name: "Ethernet 2", address: "169.254.3.4" },
+      { name: "Ethernet", address: "10.0.0.5" },
+      { name: "Wi-Fi", address: "10.0.0.6" }
+    ];
+    assert.deepEqual(phoneAddresses(nets), ["10.0.0.6", "10.0.0.5", "172.20.0.1", "169.254.3.4"]);
+    assert.deepEqual(phoneAddresses([]), []);
+  });
+
+  it("shows a page with the QR codes", async () => {
+    const res = await fetch(`http://127.0.0.1:${hub.httpPort}/collega`);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /Chess Alive negli occhiali/);
+  });
+});
+
 describe("HTTPS", () => {
   const get = (path: string) =>
     new Promise<{ status: number; headers: Record<string, unknown>; body: string }>((resolve, reject) => {
@@ -258,7 +326,8 @@ describe("HTTPS", () => {
   });
 
   it("falls back to index.html for app routes, 404 for missing files, and blocks path tricks", async () => {
-    assert.match((await get("/panel")).body, /Chess Alive/);
+    assert.match((await get("/panel")).body, /Pannello/);
+    assert.match((await get("/anything")).body, /Chess Alive/);
     assert.equal((await get("/missing.js")).status, 404);
     const evil = await get("/..%2f..%2fpackage.json");
     // Normalised inside the web folder: refused or not found, never the file outside it

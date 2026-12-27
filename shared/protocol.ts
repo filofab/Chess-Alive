@@ -5,11 +5,17 @@
 // - The hub keeps the last state of each room and sends it at once to anyone who joins, so a display that connects
 //   late (or reconnects) is up to date immediately.
 //
+// A source may also POST its messages to SOURCE_PATH instead of opening a WebSocket: iOS Safari may refuse WebSockets on
+// a self-signed certificate even when the page itself was accepted.
+//
 // See protocol.md for the same contract in words, for the Unity client.
 import type { GameSnapshot } from "./game.ts";
 
 export const PROTOCOL_VERSION = 1;
 export const WS_PATH = "/ws";
+export const SOURCE_PATH = "/source";
+/** A source that posts must do so at least this often (a `ping` is enough), or it counts as gone. */
+export const SOURCE_TIMEOUT_MS = 10_000;
 export const DEFAULT_ROOM = "casa";
 /** Largest message the hub accepts. A snapshot is a few KB. */
 export const MAX_MESSAGE_BYTES = 256 * 1024;
@@ -35,6 +41,11 @@ export interface StateMessage {
   snapshot: GameSnapshot;
 }
 
+/** From the source: no game is being played any more. */
+export interface IdleMessage {
+  type: "idle";
+}
+
 export interface RequestStateMessage {
   type: "requestState";
 }
@@ -44,7 +55,17 @@ export interface PingMessage {
   t?: number;
 }
 
-export type ClientMessage = HelloMessage | StateMessage | RequestStateMessage | PingMessage;
+export type ClientMessage = HelloMessage | StateMessage | IdleMessage | RequestStateMessage | PingMessage;
+
+/** What a source can post. */
+export type SourceMessage = StateMessage | IdleMessage | PingMessage;
+
+/** The hub's answer to a post. */
+export interface SourceReply {
+  peers: PeerCounts;
+  /** Whether the hub has a game for this room: if not (it was restarted), the source should send it again. */
+  hasState: boolean;
+}
 
 // --- hub -> client ---------------------------------------------------------------------------------------------
 export interface WelcomeMessage {
@@ -66,7 +87,7 @@ export interface RelayedStateMessage {
   at: number;
 }
 
-/** No game yet in this room (answer to `requestState`, or on joining an empty room). */
+/** No game in this room (answer to `requestState`, on joining an empty room, or when the game was left). */
 export interface NoStateMessage {
   type: "noState";
 }
@@ -147,6 +168,8 @@ export const parseClientMessage = (raw: string): { ok: true; message: ClientMess
       return isSnapshot(data.snapshot)
         ? { ok: true, message: { type: "state", snapshot: data.snapshot } }
         : { ok: false, error: "invalid snapshot" };
+    case "idle":
+      return { ok: true, message: { type: "idle" } };
     case "requestState":
       return { ok: true, message: { type: "requestState" } };
     case "ping":

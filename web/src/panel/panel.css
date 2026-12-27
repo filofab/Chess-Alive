@@ -1,0 +1,206 @@
+/* In the glasses black is transparent, so the background stays black and boxes are only outlined. */
+:root {
+  color-scheme: dark;
+  --accent: #2ee59d;
+  --warn: #ffcc4d;
+  --muted: #b8b8be;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #000;
+  color: #fff;
+  overflow: hidden;
+}
+h1,
+h2,
+p,
+ol,
+ul {
+  margin: 0;
+}
+.panel {
+  /* Everything is measured in this unit: a hundredth of the shorter side, times the chosen size */
+  --u: calc(min(1vh, 0.62vw) * var(--size));
+  height: 100dvh;
+  padding: 3vmin;
+  display: flex;
+  align-items: center;
+  font-size: calc(3.4 * var(--u));
+  line-height: 1.3;
+}
+.panel.left {
+  justify-content: flex-start;
+}
+.panel.center {
+  justify-content: center;
+}
+.panel.right {
+  justify-content: flex-end;
+}
+.view {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  max-width: 100%;
+  max-height: 100%;
+}
+.view.stale .diagram,
+.view.stale .now {
+  opacity: 0.5;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+  width: calc(76 * var(--u));
+  min-width: 0;
+  flex-shrink: 1;
+}
+.diagram {
+  width: calc(66 * var(--u));
+  flex-shrink: 1;
+  min-width: 0;
+  border-radius: calc(1 * var(--u));
+}
+.diagram text.pw,
+.diagram text.pb {
+  font-family: "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", "Noto Sans Symbols 2", serif;
+  stroke-width: 0.03;
+  paint-order: stroke;
+}
+.diagram .pw {
+  fill: #fff;
+  stroke: #222;
+}
+.diagram .pb {
+  fill: #111;
+  stroke: #eee;
+}
+.diagram .coord {
+  fill: rgba(0, 0, 0, 0.6);
+  font-weight: 700;
+}
+.player {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+  color: var(--muted);
+}
+.player > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player.turn {
+  color: #fff;
+}
+.clock {
+  font-size: 1.6em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.clock.running {
+  color: var(--accent);
+}
+.clock.low {
+  color: #ff6b6b;
+}
+.now {
+  padding-left: calc(2.5 * var(--u));
+  border-left: calc(0.8 * var(--u)) solid var(--muted);
+}
+.now.act {
+  border-color: var(--accent);
+}
+.now.turn {
+  border-color: #fff;
+}
+.now h1 {
+  font-size: calc(7 * var(--u));
+  line-height: 1.12;
+}
+.now.quiet h1 {
+  font-size: calc(5 * var(--u));
+  font-weight: 600;
+}
+.now .label {
+  color: var(--accent);
+  font-weight: 600;
+}
+.now ol {
+  margin-top: calc(1.4 * var(--u));
+  padding-left: 1.3em;
+}
+.now ol.single {
+  list-style: none;
+  padding-left: 0;
+}
+.warning {
+  padding: calc(1.6 * var(--u)) calc(2 * var(--u));
+  border: calc(0.4 * var(--u)) solid var(--warn);
+  border-radius: calc(1.6 * var(--u));
+}
+.warning h2 {
+  color: var(--warn);
+  font-size: 1.15em;
+}
+.moves {
+  list-style: none;
+  padding: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+.moves li:last-child {
+  color: #fff;
+}
+.waiting {
+  text-align: center;
+}
+.waiting h1 {
+  font-size: calc(8 * var(--u));
+}
+nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(2vmin, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  font-size: 1rem;
+  transition: opacity 0.4s;
+}
+nav.hidden {
+  opacity: 0;
+}
+nav button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid #666;
+  border-radius: 999px;
+  background: #1c1c1e;
+  color: #fff;
+  font: inherit;
+}
+nav button.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+nav span {
+  color: var(--warn);
+  font-size: 0.85rem;
+}
+@media (orientation: portrait) {
+  .view {
+    flex-direction: column-reverse;
+  }
+}

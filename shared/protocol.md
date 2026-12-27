@@ -7,6 +7,7 @@ Il contratto tra l'iPhone, il hub sul PC e i display (pannello negli occhiali, a
 - **WebSocket** su `/ws`, messaggi JSON in testo (niente binario), massimo 256 KB.
 - `wss://<PC>:8443/ws` per l'iPhone e i browser: stessa origine della web app servita dal hub, quindi un solo certificato da accettare.
 - `ws://<PC>:8080/ws` per i client che non si fidano del certificato self-signed (l'app Unity). In sviluppo Vite inoltra `/ws` qui.
+- `POST /source?id=<casuale>&name=iPhone` è la strada usata dall'iPhone, perché Safari può rifiutare i WebSocket con un certificato self-signed. Il corpo è JSON (`Content-Type: application/json`): `state`, `idle` o `ping`. La risposta è `{ "peers": …, "hasState": true }`; con `hasState: false` il hub non ha la partita (è stato riavviato) e va rimandata. Chi tace per 10 secondi risulta scollegato.
 - `GET /status` restituisce in JSON le stanze, chi è collegato e il numero di mosse.
 
 ## Ruoli e stanze
@@ -33,6 +34,7 @@ Il contratto tra l'iPhone, il hub sul PC e i display (pannello negli occhiali, a
 ```json
 { "type": "hello", "role": "ar", "room": "casa", "name": "XREAL S22", "version": 1 }
 { "type": "state", "snapshot": { …GameSnapshot… } }
+{ "type": "idle" }
 { "type": "requestState" }
 { "type": "ping", "t": 12345 }
 ```
@@ -48,6 +50,8 @@ Il contratto tra l'iPhone, il hub sul PC e i display (pannello negli occhiali, a
 { "type": "error", "message": "only the source can send state" }
 ```
 
+`idle` lo manda la `source` quando il giocatore lascia la partita: i display ricevono `noState`.
+
 Un messaggio sbagliato riceve `error` ma la connessione resta aperta. Il hub manda un ping WebSocket ogni 15 secondi e chiude chi non risponde.
 
 ## GameSnapshot (i campi utili a un display)
@@ -62,7 +66,7 @@ Un messaggio sbagliato riceve `error` ma la connessione resta aperta. Il hub man
 | `doubt` | mossa del giocatore che la fotocamera forse ha letto male: `{ move, reason, canCorrect }`, o `null`. Da mostrare come avviso |
 | `correcting` | il giocatore sta correggendo una mossa: `{ fen, replacing }` (posizione prima della mossa, SAN sostituita), o `null`. In quel momento nascondere frecce e mossa da eseguire |
 | `fen`, `moves` (UCI), `sans`, `turn`, `startFen` | la partita |
-| `clocks` | `{ white, black }` in ms rimasti, `running` (colore o `null`) e `at` = `Date.now()` della lettura: per contare alla rovescia fare `valore − (adesso − at)` |
+| `clocks` | `{ white, black }` in ms rimasti, `running` (colore o `null`) e `at` = `Date.now()` della lettura: l'iPhone li aggiorna a ogni invio, quindi un display può contare dal momento `at` del messaggio `state`, corretto con la differenza tra il proprio orologio e quello del hub (`at` di `welcome`) |
 | `result` | `{ winner: "white" \| "black" \| null, reason }` a partita finita |
 | `userColor`, `opponentName`, `mode` | chi gioca cosa; `mode` è `computer`, `lichess` o `record` |
 | `evalCp` | valutazione del motore, **solo** contro il computer: mai nelle partite contro persone |

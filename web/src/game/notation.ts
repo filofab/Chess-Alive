@@ -71,3 +71,18 @@ export const moveSteps = (m: MoveInfo): string[] => {
   }
   return steps;
 };
+
+/** "Donna nera" for a FEN letter, "vuota" for an empty square. */
+export const pieceName = (letter: string | null): string => {
+  if (!letter) return "vuota";
+  const role = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" }[letter.toLowerCase()] as keyof typeof ROLE_IT;
+  const ending = role === "queen" || role === "rook" ? "a" : "o"; // donna nera, torre bianca
+  return `${ROLE_IT[role]} ${letter === letter.toUpperCase() ? "bianc" : "ner"}${ending}`;
+};
+
+/** "14:05" */
+export const formatClock = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, "0")}`;
+};

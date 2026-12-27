@@ -1,5 +1,9 @@
 # Novità
 
+## In prova nella beta
+
+- **Occhiali XREAL:** un pannello con la mossa dell'avversario, la scacchiera e gli orologi. Passa da un PC sulla stessa rete Wi-Fi.
+
 ## 1.0.0
 
 La prima versione: si gioca con l'iPhone e una scacchiera vera.

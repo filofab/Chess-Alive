@@ -5,9 +5,12 @@
 //   HUB_HTTP_PORT   default 8080   web app + WS (Unity app, Vite dev proxy)
 //   HUB_STATIC_DIR  default ../web/dist
 //   HUB_CERT_DIR    default ./.cert
+// --open shows the page that connects the phones (with their QR codes) in the PC's browser.
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_ROOM, WS_PATH } from "../../shared/protocol.ts";
 import { lanAddresses, loadOrCreateCert } from "./cert.ts";
+import { CONNECT_PATH } from "./connect.ts";
 import { startHub } from "./server.ts";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -28,6 +31,9 @@ const lines = [
   "",
   "  Chess Alive hub attivo",
   "",
+  `  Per collegare i telefoni apri sul PC:  http://localhost:${hub.httpPort}${CONNECT_PATH}`,
+  "  Per chiudere: Ctrl+C, oppure chiudi questa finestra.",
+  "",
   `  iPhone (HTTPS):   https://localhost:${hub.httpsPort}`,
   ...lanAddresses().map((a) => `                    https://${a.address}:${hub.httpsPort}   (${a.name})`),
   `  WebSocket:        wss://<indirizzo>:${hub.httpsPort}${WS_PATH}   ·   ws://<indirizzo>:${hub.httpPort}${WS_PATH}`,
@@ -38,6 +44,10 @@ const lines = [
   ""
 ];
 console.log(lines.join("\n"));
+
+if (process.argv.includes("--open") && process.platform === "win32") {
+  spawn("cmd", ["/c", "start", "", `http://localhost:${hub.httpPort}${CONNECT_PATH}`], { detached: true, stdio: "ignore" }).unref();
+}
 
 const stop = async () => {
   console.log("\n[hub] chiusura…");

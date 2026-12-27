@@ -4,8 +4,9 @@ import { createServer as createHttps } from "node:https";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { WebSocketServer } from "ws";
-import { MAX_MESSAGE_BYTES, WS_PATH } from "../../shared/protocol.ts";
+import { DEFAULT_ROOM, isValidRoom, MAX_MESSAGE_BYTES, parseClientMessage, SOURCE_PATH, WS_PATH } from "../../shared/protocol.ts";
 import type { Cert } from "./cert.ts";
+import { CONNECT_PATH, connectPage } from "./connect.ts";
 import { Relay, type RelayOptions } from "./relay.ts";
 import { ISOLATION_HEADERS, staticHandler } from "./static.ts";
 
@@ -36,6 +37,23 @@ const listen = (server: HttpServer, port: number, host: string) =>
     });
   });
 
+const readText = (req: IncomingMessage, limit: number) =>
+  new Promise<string>((resolveBody, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error("too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on("end", () => resolveBody(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+
 export const startHub = async (options: HubOptions): Promise<Hub> => {
   const host = options.host ?? "0.0.0.0";
   const relay = new Relay(options);
@@ -43,8 +61,48 @@ export const startHub = async (options: HubOptions): Promise<Hub> => {
   wss.on("connection", (ws, req) => relay.accept(ws, req));
   const serveFile = staticHandler(options.staticDir);
 
+  let httpPort: number | null = null;
+  let httpsPort: number | null = null;
+
+  /** The iPhone's messages (see SOURCE_PATH in shared/protocol.ts). */
+  const onSourcePost = async (req: IncomingMessage, res: ServerResponse) => {
+    const answer = (status: number, body: unknown) =>
+      res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));
+    // Other sites open in a browser of the house can't send JSON here without permission: this keeps them out
+    if (req.method !== "POST" || !req.headers["content-type"]?.startsWith("application/json")) {
+      answer(405, { error: "POST with JSON expected" });
+      return;
+    }
+    const query = new URL(req.url ?? "/", "http://hub").searchParams;
+    const id = query.get("id") ?? "";
+    const room = query.get("room") ?? DEFAULT_ROOM;
+    const parsed = parseClientMessage(await readText(req, MAX_MESSAGE_BYTES));
+    if (!isValidRoom(id) || !isValidRoom(room)) {
+      answer(400, { error: "invalid id or room" });
+    } else if (!parsed.ok) {
+      answer(400, { error: parsed.error });
+    } else if (parsed.message.type === "hello" || parsed.message.type === "requestState") {
+      answer(400, { error: "only state, idle and ping can be posted" });
+    } else {
+      answer(200, relay.post(id, room, (query.get("name") ?? "").slice(0, 64), req.socket.remoteAddress ?? "?", parsed.message));
+    }
+  };
+
   const onRequest = (req: IncomingMessage, res: ServerResponse) => {
-    const path = new URL(req.url ?? "/", "http://hub").pathname;
+    const url = new URL(req.url ?? "/", "http://hub");
+    const path = url.pathname;
+    if (path === SOURCE_PATH) {
+      onSourcePost(req, res).catch(() => {
+        if (!res.headersSent) res.writeHead(413).end();
+      });
+      return;
+    }
+    if (path === CONNECT_PATH) {
+      res
+        .writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" })
+        .end(connectPage(httpsPort, url.searchParams.get("ip")));
+      return;
+    }
     if (path === "/status") {
       res
         .writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...ISOLATION_HEADERS })
@@ -69,8 +127,6 @@ export const startHub = async (options: HubOptions): Promise<Hub> => {
   };
 
   const servers: HttpServer[] = [];
-  let httpPort: number | null = null;
-  let httpsPort: number | null = null;
 
   if (options.httpPort !== null && options.httpPort !== undefined) {
     const s = createHttp(onRequest);

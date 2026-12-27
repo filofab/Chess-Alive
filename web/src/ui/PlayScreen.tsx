@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type BoardCorners, boardToImage, imageToSquare, invert, type Point } from "../ar/homography";
 import { drawOverlay } from "../ar/overlay";
 import { boardLetters, type Color, describeMove, positionAfter, START_FEN, uciToMovesText } from "../chess/rules";
-import { moveSpeech, moveSteps, moveText, ROLE_IT } from "../game/notation";
+import { formatClock, moveSpeech, moveSteps, moveText, pieceName } from "../game/notation";
 import { debugLog, debugStart } from "../debug/telemetry";
 import { GameSession } from "../game/session";
 import type { GameSnapshot, Mode } from "../game/types";
+import { glasses } from "../io/glasses";
 import { fanOut } from "../io/moveOutput";
 import { speak, unlockSpeech, voiceOutput } from "../io/voice";
 import { openLichessGame } from "../opponents/lichess";
@@ -20,6 +21,7 @@ import { boardColours } from "../vision/boardColours";
 import { activeCamera, type CameraChoice, cameraName, listCameras, openCamera, stopStream } from "../vision/cameras";
 import { Vision, type VisionStats } from "../vision/vision";
 import { BoardDiagram } from "./BoardDiagram";
+import { useGlasses } from "./GlassesSection";
 import { HistoryNav, MoveList, useHistory } from "./GameHistory";
 import type { GameSetup } from "./setup";
 
@@ -52,19 +54,6 @@ const CORNER_HINT: Record<(typeof CORNER_ORDER)[number], string> = {
   h1: "h1 (torre bianca lato re)",
   h8: "h8 (torre nera lato re)",
   a8: "a8 (torre nera lato donna)"
-};
-
-const pieceName = (letter: string | null): string => {
-  if (!letter) return "vuota";
-  const role = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" }[letter.toLowerCase()] as keyof typeof ROLE_IT;
-  const ending = role === "queen" || role === "rook" ? "a" : "o"; // donna nera, torre bianca
-  return `${ROLE_IT[role]} ${letter === letter.toUpperCase() ? "bianc" : "ner"}${ending}`;
-};
-
-const formatClock = (ms: number) => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  const m = Math.floor(s / 60);
-  return `${m}:${String(s % 60).padStart(2, "0")}`;
 };
 
 const colourCanvas = document.createElement("canvas");
@@ -145,6 +134,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
   const [cameraId, setCameraId] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const inGlasses = useGlasses();
 
   const setStage = (s: Stage) => {
     debugLog("stage", s);
@@ -307,6 +297,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
       stopStream(streamRef.current);
       streamRef.current = null;
       infoRef.current?.opponent?.dispose();
+      glasses.clear();
       void wakeLockRef.current?.release().catch(() => undefined);
       if (video.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
     };
@@ -514,7 +505,7 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
       {
         opponent: info.opponent,
         recorder,
-        output: fanOut([voiceOutput(() => settingsRef.current.voice)])
+        output: fanOut([voiceOutput(() => settingsRef.current.voice), glasses.output])
       }
     );
     sessionRef.current = session;
@@ -671,6 +662,12 @@ export function PlayScreen({ setup, settings, setSettings, onExit }: Props) {
         {stage === "playing" && note && (
           <p className="message" role="status">
             {note}
+          </p>
+        )}
+
+        {inGlasses.hub && stage === "playing" && (
+          <p className={inGlasses.displays > 0 ? "ok" : "hint"}>
+            {inGlasses.displays > 0 ? "Occhiali collegati ✓" : inGlasses.connected ? "Occhiali non collegati: apri il pannello" : "Occhiali: il PC non risponde"}
           </p>
         )}
 
