@@ -8,12 +8,17 @@ export function LichessHeading({ children }: { children: ReactNode }) {
   return (
     <>
       <div className="title">
-        <h2>{children}</h2>
+        <h2>
+          {children} <span className="beta">beta</span>
+        </h2>
         <button className="help-button" onClick={() => setHelp(true)} aria-label="Come collego Lichess?">
           ?
         </button>
       </div>
       <HelpDialog title="Come collegare Lichess" open={help} onClose={() => setHelp(false)}>
+        <p>
+          Il collegamento con Lichess è ancora <b>in prova</b> e può avere difetti. Per le partite importanti usa il loro sito.
+        </p>
         <p>
           Serve un <b>token</b>: un codice che permette all'app di giocare con il tuo account Lichess senza conoscere la tua
           password.

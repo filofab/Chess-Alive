@@ -29,7 +29,9 @@ Gioca a scacchi su una scacchiera vera, contro il computer o a distanza. La foto
 
 Ogni partita si salva da sola a ogni mossa. In *Partite in corso* la riprendi, le dai un nome o la metti nell'archivio, da cui puoi sempre riprenderla. Le partite finite vanno nell'archivio da sole.
 
-## Giocare su Lichess
+## Giocare su Lichess (beta)
+
+Questa parte è ancora in prova e può avere difetti.
 
 Serve un account gratuito su [lichess.org](https://lichess.org) e un token, cioè un codice che permette all'app di giocare per te. Il pulsante **?** accanto a Lichess spiega come crearlo e quali spunte servono.
 
