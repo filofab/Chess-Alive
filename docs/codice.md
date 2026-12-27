@@ -16,6 +16,8 @@ npm run dev:http   # http://localhost:5174, dove la fotocamera funziona senza ce
 npm run build
 ```
 
+`test/savedData.test.ts` contiene i dati salvati dalla 1.0.0: ogni versione deve continuare a leggerli, perché un aggiornamento non faccia perdere le partite.
+
 In *Impostazioni → File video* un video registrato prende il posto della fotocamera; senza fotocamera le mosse si inseriscono dal diagramma.
 
 ```

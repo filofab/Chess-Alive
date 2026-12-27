@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { BETA } from "../channel";
 import type { Color } from "../chess/rules";
 import { LEVELS } from "../opponents/stockfish";
-import { isInstalled, type OfflineState, prepareOffline, watchUpdates } from "../offline";
+import { type OfflineState, prepareOffline, watchUpdates } from "../offline";
 import type { Settings } from "../storage/settings";
 import { ChallengesSection } from "./ChallengesSection";
 import { ColorPicker } from "./ColorPicker";
 import { GlassesSection, useGlasses } from "./GlassesSection";
+import { InstallSection } from "./InstallSection";
 import { LichessSection } from "./LichessSection";
 import { OngoingSection } from "./OngoingSection";
 import { PrivacyHelp } from "./PrivacyHelp";
@@ -43,12 +44,6 @@ function OfflineSection() {
           <button onClick={prepare}>Riprova</button>
         </>
       )}
-      {!isInstalled() && (
-        <p className="hint">
-          Per averla come app: in Safari tocca Condividi, poi «Aggiungi alla schermata Home». Fallo prima di giocare: le partite
-          salvate in Safari non passano all'app installata.
-        </p>
-      )}
     </section>
   );
 }
@@ -82,12 +77,14 @@ export function Home({ settings, setSettings, onStart, onArchive, onSettings }: 
       {update && (
         <section className="card">
           <h2>È pronta una versione nuova</h2>
+          <p className="hint">Le tue partite e le impostazioni restano.</p>
           <button className="primary" onClick={update}>
             Aggiorna adesso
           </button>
         </section>
       )}
 
+      {!onHub && <InstallSection />}
       <ChallengesSection lichess={lichess} />
       <OngoingSection lichess={lichess} onStart={onStart} />
 

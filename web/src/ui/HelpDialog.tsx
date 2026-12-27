@@ -5,11 +5,14 @@ export function HelpDialog({
   title,
   open,
   onClose,
+  footnote = "Puoi rileggerlo quando vuoi con il pulsante «?».",
   children
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
+  /** Under the closing button: how to open it again. */
+  footnote?: string | null;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -39,7 +42,7 @@ export function HelpDialog({
         <button className="primary" onClick={onClose}>
           Ho capito
         </button>
-        <p className="hint">Puoi rileggerlo quando vuoi con il pulsante «?».</p>
+        {footnote && <p className="hint">{footnote}</p>}
       </div>
     </dialog>
   );

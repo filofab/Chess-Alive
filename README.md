@@ -6,16 +6,36 @@ Gioca a scacchi su una scacchiera vera, contro il computer o a distanza. La foto
 
 ## Che cosa serve
 
-- Un iPhone (l'app è pensata e provata con Safari).
+- Un iPhone: l'app è pensata e provata con Safari. Si può installare anche su Android con Chrome, ma lì non è ancora stata provata.
 - Una scacchiera con i pezzi classici.
 - Un supporto che tenga fermo il telefono, di lato o dalla tua parte, un po' in alto e inclinato.
 
 ## Per iniziare
 
-1. Apri il link qui sopra in Safari, poi *Condividi → Aggiungi alla schermata Home*, e avvia l'app dall'icona. Fallo prima di giocare: le partite salvate in Safari non passano all'app installata.
+1. Apri il link qui sopra e [aggiungi l'app alla schermata Home](#aggiungerla-alla-schermata-home), poi avviala dall'icona. Fallo prima di giocare.
 2. Lasciala aperta finché compare **Pronta ✓** (circa 35 MB, solo la prima volta). Da lì funziona anche senza internet, che serve solo per Lichess.
 3. Metti la scacchiera con una casa **chiara** nell'angolo in basso a destra del Bianco. Se è girata di 90° l'app lo segnala, perché leggerebbe i pezzi una casa più in là.
 4. Scegli la partita e inquadra i 4 angoli della scacchiera. Quando la griglia combacia e non ci sono case rosse, tocca *Inizia la partita*.
+
+## Aggiungerla alla schermata Home
+
+Gli stessi passaggi sono nell'app, con il pulsante *Mostrami come si fa*.
+
+**iPhone, con Safari**
+
+1. Tocca i tre puntini, poi *Condividi*. Se vedi già il pulsante Condividi (un quadrato con la freccia in su), tocca quello.
+2. Scorri l'elenco e tocca *Aggiungi alla schermata Home*. Se non c'è, tocca *Modifica azioni* in fondo e aggiungila.
+3. Attiva *Apri come app web*, se compare, e tocca *Aggiungi*.
+
+Le partite giocate prima in Safari restano in Safari e non passano all'app. Inoltre Safari può cancellare quelle di una pagina che non usi per 7 giorni; all'app nella schermata Home non succede.
+
+**Android, con Chrome**
+
+1. Tocca i tre puntini a destra dell'indirizzo.
+2. Tocca *Installa e crea scorciatoia*. In alcune versioni si chiama *Aggiungi a schermata Home* o *Installa app*.
+3. Tocca *Installa* e conferma.
+
+L'app e Chrome usano la stessa memoria: ritrovi le partite già giocate, ma se cancelli i dati dei siti da Chrome si cancellano anche quelle dell'app.
 
 ## Durante la partita
 
@@ -42,7 +62,9 @@ Serve un account gratuito su [lichess.org](https://lichess.org) e un token, cio�
 
 ## I tuoi dati
 
-Partite, impostazioni e token restano sul tuo telefono, e le immagini della fotocamera vengono analizzate lì senza essere inviate né salvate. Non c'è una copia di riserva: le partite dell'archivio si possono conservare con *Condividi PGN*.
+Partite, impostazioni e token restano sul tuo telefono, e le immagini della fotocamera vengono analizzate lì senza essere inviate né salvate. Gli aggiornamenti non toccano né le partite né le impostazioni.
+
+Non c'è una copia di riserva: le partite si perdono se elimini l'app, cancelli i dati del browser o cambi telefono. Quelle dell'archivio si possono conservare con *Condividi PGN*.
 
 ## Versione stabile e beta
 

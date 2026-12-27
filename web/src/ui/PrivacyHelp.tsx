@@ -16,8 +16,11 @@ export function PrivacyHelp({ open, onClose }: { open: boolean; onClose: () => v
           partite sono visibili sul loro sito.
         </li>
         <li>
-          <b>Non c'è una copia di riserva.</b> Se elimini l'app o cambi telefono, le partite si perdono: quelle finite puoi
-          conservarle dall'archivio con «Condividi PGN».
+          <b>Gli aggiornamenti non le toccano:</b> cambia solo l'app, partite e impostazioni restano.
+        </li>
+        <li>
+          <b>Non c'è una copia di riserva.</b> Le partite si perdono se elimini l'app, cancelli i dati del browser o cambi
+          telefono: quelle finite puoi conservarle dall'archivio con «Condividi PGN».
         </li>
       </ul>
     </HelpDialog>

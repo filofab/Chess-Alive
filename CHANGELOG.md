@@ -2,6 +2,8 @@
 
 ## In prova nella beta
 
+- **Schermata Home:** le istruzioni per aggiungere l'app, per iPhone e per Android.
+- **Aggiornamenti:** l'app dice chiaramente che le partite salvate restano.
 - **Occhiali XREAL:** un pannello con la mossa dell'avversario, la scacchiera e gli orologi. Passa da un PC sulla stessa rete Wi-Fi.
 
 ## 1.0.0
