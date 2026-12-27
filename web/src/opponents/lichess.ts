@@ -5,7 +5,12 @@ import type { Clocks, GameResult } from "../game/types";
 import type { Opponent, OpponentEvents } from "./types";
 
 export const LICHESS = "https://lichess.org";
-export const TOKEN_URL = `${LICHESS}/account/oauth/token/create?scopes[]=board:play&description=Chess%20Alive`;
+/** The only permission the app needs: it covers games, challenges, seeks and the event stream. */
+export const PLAY_SCOPE = "board:play";
+/** Lichess's page to manage the personal tokens. */
+export const TOKENS_URL = `${LICHESS}/account/oauth/token`;
+/** The page to create one, with the right box already ticked. */
+export const TOKEN_URL = `${TOKENS_URL}/create?scopes[]=${PLAY_SCOPE}&description=Chess%20Alive`;
 
 export class LichessError extends Error {
   constructor(
@@ -92,6 +97,17 @@ export class LichessClient {
 
   async account(): Promise<{ id: string; username: string }> {
     return (await this.#fetch("/api/account")).json();
+  }
+
+  /** What this token may do (e.g. "board:play"), or null if Lichess doesn't know it. */
+  async scopes(): Promise<string[] | null> {
+    const res = await this.#fetch("/api/token/test", {
+      method: "POST",
+      body: this.token,
+      headers: { "Content-Type": "text/plain" }
+    });
+    const info = ((await res.json()) as Record<string, { scopes?: string } | null>)[this.token];
+    return info ? (info.scopes ?? "").split(/[\s,]+/).filter(Boolean) : null;
   }
 
   /** Streams account events (games starting, challenges). Resolves when the stream closes. */

@@ -556,6 +556,12 @@ a {
   align-items: flex-start;
   gap: 1rem;
 }
+.card > .title {
+  align-items: center;
+}
+.card > .title h2 {
+  margin: 0;
+}
 .help-button {
   flex: 0 0 auto;
   width: 44px;
@@ -573,6 +579,7 @@ dialog.help {
   border-radius: 18px;
   background: var(--card);
   color: inherit;
+  outline: none;
 }
 dialog.help::backdrop {
   background: rgba(0, 0, 0, 0.65);
@@ -586,7 +593,48 @@ dialog.help > div {
 dialog.help h2 {
   margin: 0;
 }
-dialog.help ul {
+dialog.help h3,
+dialog.help p {
+  margin: 0;
+  line-height: 1.4;
+}
+dialog.help h3 {
+  margin-top: 0.4rem;
+}
+dialog.help code {
+  white-space: nowrap;
+}
+/* A box to tick, or to leave empty, as on Lichess's page */
+dialog.help .scope {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+}
+dialog.help .scope > span:first-child {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--muted);
+  border-radius: 5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+dialog.help .scope.on {
+  border-color: var(--accent);
+  color: inherit;
+}
+dialog.help .scope.on > span:first-child {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #062b1c;
+}
+dialog.help ul,
+dialog.help ol {
   margin: 0;
   padding-left: 1.1rem;
   display: flex;

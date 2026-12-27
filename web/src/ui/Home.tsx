@@ -6,6 +6,7 @@ import { deleteOngoing, listOngoing, type OngoingGame } from "../storage/ongoing
 import { isInstalled, type OfflineState, prepareOffline, watchUpdates } from "../offline";
 import type { Settings } from "../storage/settings";
 import { BoardDiagram } from "./BoardDiagram";
+import { LichessHeading } from "./LichessHeading";
 import { PrivacyHelp } from "./PrivacyHelp";
 import type { GameSetup } from "./setup";
 
@@ -266,7 +267,7 @@ function LichessSection({
   if (!client) {
     return (
       <section className="card">
-        <h2>Lichess (a distanza)</h2>
+        <LichessHeading>Lichess (a distanza)</LichessHeading>
         <p className="hint">Per giocare online contro persone o contro il computer di Lichess serve un token personale.</p>
         <button onClick={onSettings}>Collega Lichess</button>
       </section>
@@ -288,7 +289,7 @@ function LichessSection({
 
   return (
     <section className="card">
-      <h2>Lichess {me ? <small>· {me.username}</small> : null}</h2>
+      <LichessHeading>Lichess {me ? <small>· {me.username}</small> : null}</LichessHeading>
       {error && <p className="error">{error}</p>}
       {waiting ? (
         <div className="waiting">

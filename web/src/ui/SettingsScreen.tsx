@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { LichessClient, TOKEN_URL } from "../opponents/lichess";
+import { LichessClient, PLAY_SCOPE, TOKEN_URL } from "../opponents/lichess";
 import type { Settings } from "../storage/settings";
+import { LichessHeading } from "./LichessHeading";
 
 export function SettingsScreen({
   settings,
@@ -23,7 +24,16 @@ export function SettingsScreen({
       return;
     }
     try {
-      const me = await new LichessClient(t).account();
+      const client = new LichessClient(t);
+      const me = await client.account();
+      // If Lichess doesn't say what the token may do, accept it: playing will tell
+      const scopes = await client.scopes().catch(() => null);
+      if (scopes && !scopes.includes(PLAY_SCOPE)) {
+        setCheck(
+          `Il token è valido ma non permette di giocare: manca la spunta «Disputa partite a tavolino tramite API» (${PLAY_SCOPE}). Creane uno nuovo con quella.`
+        );
+        return;
+      }
       set({ lichessToken: t });
       setCheck(`Collegato come ${me.username} ✓`);
     } catch (e) {
@@ -41,13 +51,13 @@ export function SettingsScreen({
       </header>
 
       <section className="card">
-        <h2>Lichess</h2>
+        <LichessHeading>Lichess</LichessHeading>
         <p className="hint">
-          Crea un token personale con il permesso <code>board:play</code> («Gioca partite con la board API»):{" "}
           <a href={TOKEN_URL} target="_blank" rel="noreferrer">
-            crea il token su lichess.org
-          </a>
-          , poi incollalo qui. Resta salvato solo su questo dispositivo.
+            Crea il token su lichess.org
+          </a>{" "}
+          con la sola spunta «Disputa partite a tavolino tramite API» (<code>board:play</code>), poi incollalo qui. Resta salvato
+          solo su questo dispositivo.
         </p>
         <input type="password" placeholder="lip_…" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
         <button onClick={() => void saveToken()}>Salva e verifica</button>

@@ -45,7 +45,7 @@ Le partite salvate restano su quel telefono, e quelle di Safari sono separate da
 - Se il riconoscimento perde una mossa, con *Inserisci mossa a mano* tocchi le case direttamente sull'immagine.
 
 ### Lichess
-- Crea un token personale con il permesso `board:play` (il link è in *Impostazioni*).
+- Crea un token personale con la sola spunta «Disputa partite a tavolino tramite API» (`board:play`): il link in *Impostazioni* la attiva già. Il pulsante *?* accanto a Lichess spiega i passaggi.
 - Cercare un avversario a caso richiede cadenze rapid o più lente (es. 15+10); le sfide dirette e il computer di Lichess accettano anche il blitz.
 - Contro persone l'app non mostra mai aiuti del motore.
 
